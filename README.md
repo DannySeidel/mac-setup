@@ -15,8 +15,9 @@ Brewfile, Git identity, and Raycast command set for work or private use.
 ## Set up a new Mac
 
 Sign into the Mac App Store with the Apple Account that owns your apps. Keep
-your Mac admin password handy for Homebrew or app installers. The private
-profile includes Ardia, which requires Apple silicon and macOS 14 or later.
+your Mac admin password handy for Homebrew or app installers. Both profiles
+require an Apple silicon Mac running macOS 14 or later. Use macOS 15 or later
+for [official Homebrew support](https://docs.brew.sh/Installation#macos-requirements).
 
 Install the Apple Command Line Tools if they aren't already installed:
 
@@ -24,41 +25,46 @@ Install the Apple Command Line Tools if they aren't already installed:
 xcode-select --install
 ```
 
-Wait for the installer to finish, then clone and run the script from the
-checkout. This uses the current default branch instead of a potentially cached
-raw `main` URL. Homebrew is installed by setup if needed.
+Wait for the installer to finish, then clone the repo. Use the script in the
+checkout so the bootstrap, config files, and Brewfiles are from the same
+revision.
 
 ```shell
-git clone https://github.com/DannySeidel/mac-setup.git "$HOME/.config-files" &&
-  /bin/bash "$HOME/.config-files/scripts/mac-setup.sh"
+git clone https://github.com/DannySeidel/mac-setup.git "$HOME/.config-files"
 ```
 
 If you prefer SSH, [add the Mac's public SSH key to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account)
 first and use `git@github.com:DannySeidel/mac-setup.git` as the clone URL. SSH
 is already included with macOS.
 
-### Optional: download the bootstrap
+### Check before installing
 
-Run this in an interactive Terminal. The download is pinned to a known
-bootstrap revision to avoid a stale raw `main` URL. If the checkout doesn't
-exist, the bootstrap clones the default branch **over SSH**. It reuses an
-existing checkout without pulling updates.
+Choose `work` or `private` in the Terminal prompt. The check verifies the
+platform, Command Line Tools, and checkout, then reports any missing profile
+files and conflicts with existing config paths. It doesn't clone, install
+anything, or modify files. Fix any reported problems before continuing.
 
 ```shell
-(
-  bootstrap=$(mktemp) || exit 1
-  trap 'rm -f "$bootstrap"' EXIT
-  curl -fsSL \
-    https://raw.githubusercontent.com/DannySeidel/mac-setup/f3b09ab6f311e0e2e9bbab9f2e7d7ec169802b42/scripts/mac-setup.sh \
-    -o "$bootstrap" &&
-    /bin/bash "$bootstrap"
-)
+/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check
 ```
+
+The check requires a local checkout. It doesn't check App Store sign-in or
+whether individual packages can be downloaded.
+
+### Run setup
+
+```shell
+/bin/bash "$HOME/.config-files/scripts/mac-setup.sh"
+```
+
+Choose the same profile. Setup runs the preflight again before installing any
+packages. You can run setup directly if you don't need a separate check.
 
 ## What setup does
 
-1. Asks for `work` or `private` and checks the Command Line Tools and checkout.
-   If it opens Apple's tools installer, finish the installation and rerun setup.
+1. Asks for `work` or `private` and checks platform compatibility, Command Line
+   Tools, and config paths. If it opens Apple's tools installer, finish the
+   installation and rerun setup.
 2. Finds or installs Homebrew and runs the selected Brewfile for formulae,
    casks, App Store apps, and VS Code extensions. It installs NvChad if there
    is no existing Neovim config, then runs `brew cleanup --prune=all`.

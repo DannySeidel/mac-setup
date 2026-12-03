@@ -1,6 +1,32 @@
 #!/bin/bash
 set -e
 
+check_config() {
+    local gpg_home=$1 config="$1/gpg-agent.conf"
+    if [[ ( -e "$gpg_home" || -L "$gpg_home" ) && ! -d "$gpg_home" ]]; then
+        echo "Cannot configure GnuPG: its home is not a directory: $gpg_home" >&2
+        return 1
+    fi
+    if [[ -L "$config" || ( -e "$config" && ! -f "$config" ) ]]; then
+        echo "Refusing to replace $config: it is not a regular file." >&2
+        return 1
+    fi
+    if [[ -e "$config" && ! -r "$config" ]]; then
+        echo "Cannot read GnuPG configuration: $config" >&2
+        return 1
+    fi
+}
+
+if [[ ${1:-} == --check ]]; then
+    if command -v gpgconf >/dev/null; then
+        gpg_home=$(gpgconf --list-dirs homedir)
+    else
+        gpg_home=${GNUPGHOME:-"$HOME/.gnupg"}
+    fi
+    check_config "$gpg_home"
+    exit 0
+fi
+
 echo "Configuring GnuPG to use pinentry-mac..."
 
 pinentry_prefix=$(brew --prefix pinentry-mac)
@@ -11,11 +37,8 @@ if [[ ! -x "$pinentry" ]]; then
 fi
 
 gpg_home=$(gpgconf --list-dirs homedir)
+check_config "$gpg_home"
 config="$gpg_home/gpg-agent.conf"
-if [[ -L "$config" || ( -e "$config" && ! -f "$config" ) ]]; then
-    echo "Refusing to replace $config: it is not a regular file." >&2
-    exit 1
-fi
 
 umask 077
 mkdir -p "$gpg_home"
