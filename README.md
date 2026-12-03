@@ -39,10 +39,12 @@ is already included with macOS.
 
 ### Check before installing
 
-Choose `work` or `private` in the Terminal prompt. The check verifies the
-platform, Command Line Tools, and checkout, then reports any missing profile
-files and conflicts with existing config paths. It doesn't clone, install
-anything, or modify files. Fix any reported problems before continuing.
+Use the Up and Down arrow keys to highlight **Work** or **Private**, then
+press Enter. Without an interactive terminal, pass `work` or `private` on
+standard input. The check verifies the platform, Command Line Tools, and
+checkout, then reports any missing profile files and conflicts with existing
+config paths. It doesn't clone, install anything, or modify files. Fix any
+reported problems before continuing.
 
 ```shell
 /bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check

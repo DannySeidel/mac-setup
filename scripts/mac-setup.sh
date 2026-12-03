@@ -7,17 +7,58 @@ case "$#:${1:-}" in
     *) echo "Usage: mac-setup.sh [--check]" >&2; exit 1 ;;
 esac
 
-while :; do
-    printf 'Set up this Mac for work or private? [work/private] ' >&2
-    if ! IFS= read -r profile; then
-        printf '\nNo setup profile selected.\n' >&2
-        exit 1
+draw_profile_menu() {
+    if [[ "$1" == work ]]; then
+        printf '> Work\n  Private\n' >&2
+    else
+        printf '  Work\n> Private\n' >&2
     fi
-    case "$profile" in
-        work|private) break ;;
-        *) echo "Enter work or private." >&2 ;;
-    esac
-done
+}
+
+choose_profile() (
+    local key sequence= terminal_state
+    if [[ -t 0 && -t 2 && ${TERM:-dumb} != dumb ]]; then
+        terminal_state=$(stty -g) || return 1
+        trap 'stty "$terminal_state"' EXIT
+        trap 'exit 130' INT
+        stty -icanon -echo min 1 time 0 || return 1
+        printf 'Set up this Mac (Up/Down to select, Enter to confirm):\n' >&2
+        profile=work
+        draw_profile_menu "$profile"
+        while IFS= read -rn1 key; do
+            case "$key" in
+                ''|$'\r') printf '%s\n' "$profile"; return 0 ;;
+                $'\004') return 1 ;;
+                $'\e') sequence=$key; continue ;;
+            esac
+            case "$sequence$key" in
+                $'\e['|$'\eO') sequence+=$key; continue ;;
+                $'\e[A'|$'\eOA') profile=work ;;
+                $'\e[B'|$'\eOB') profile=private ;;
+                *) sequence=; continue ;;
+            esac
+            sequence=
+            printf '\033[2A' >&2
+            draw_profile_menu "$profile"
+        done
+        return 1
+    fi
+
+    while :; do
+        printf 'Set up this Mac for work or private? [work/private] ' >&2
+        IFS= read -r profile || return 1
+        case "$profile" in
+            work|private) printf '%s\n' "$profile"; return 0 ;;
+            *) echo "Enter work or private." >&2 ;;
+        esac
+    done
+)
+
+profile=$(choose_profile) || {
+    status=$?
+    printf '\nNo setup profile selected.\n' >&2
+    exit "$status"
+}
 
 printf 'Setup profile: %s\n' "$profile"
 

@@ -1,7 +1,11 @@
 import os
+import pty
+import select
 import shutil
 import subprocess
 import tempfile
+import termios
+import time
 import unittest
 from pathlib import Path
 
@@ -164,6 +168,45 @@ esac
         self.assertIn("Preflight passed", result.stdout)
         self.assertEqual(calls, [])
         self.assertEqual({path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}, before)
+
+    def test_terminal_arrow_keys_select_profile(self):
+        def wait_for_menu(terminal, marker):
+            output = b""
+            deadline = time.monotonic() + 5
+            while marker not in output:
+                ready, _, _ = select.select([terminal], [], [], max(0, deadline - time.monotonic()))
+                self.assertTrue(ready, f"Expected {marker!r} in the menu, saw {output!r}")
+                output += os.read(terminal, 4096)
+
+        for expected in ("private", "work"):
+            with self.subTest(profile=expected):
+                master, slave = pty.openpty()
+                try:
+                    input_flags = termios.ICANON | termios.ECHO
+                    terminal_state = termios.tcgetattr(slave)[3] & input_flags
+                    with subprocess.Popen(
+                        ["/bin/bash", str(self.checkout / "scripts/mac-setup.sh"), "--check"],
+                        stdin=slave, stderr=slave, stdout=subprocess.PIPE,
+                        env={**self.env, "TERM": "xterm"}, text=True,
+                    ) as process:
+                        try:
+                            wait_for_menu(master, b"  Private")
+                            os.write(master, b"\x1b[B")
+                            wait_for_menu(master, b"> Private")
+                            if expected == "work":
+                                os.write(master, b"\x1bOA")
+                                wait_for_menu(master, b"> Work")
+                            os.write(master, b"\n")
+                            stdout, _ = process.communicate(timeout=10)
+                            self.assertEqual(process.returncode, 0)
+                            self.assertIn(f"Setup profile: {expected}\n", stdout)
+                            self.assertEqual(termios.tcgetattr(slave)[3] & input_flags, terminal_state)
+                        finally:
+                            if process.poll() is None:
+                                process.kill()
+                finally:
+                    os.close(slave)
+                    os.close(master)
 
     def test_conflicts_stop_setup_before_install(self):
         zshrc = self.home / ".zshrc"
