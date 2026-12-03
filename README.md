@@ -7,17 +7,17 @@
 Set up a Mac with shared terminal, editor, and macOS preferences and a separate
 Brewfile, Git identity, and Raycast command set for work or private use.
 
-| Profile | Packages | Raycast commands |
-| --- | --- | --- |
-| `work` | [work/Brewfile](work/Brewfile) | QR code, browser tab URL, and admin shortcuts |
-| `private` | [private/Brewfile](private/Brewfile) | QR code |
+| Profile | Core packages | Optional App Store apps | Raycast commands |
+| --- | --- | --- | --- |
+| `work` | [Brewfile](work/Brewfile) | [Brewfile.app-store](work/Brewfile.app-store) | QR code, browser tab URL, and admin shortcuts |
+| `private` | [Brewfile](private/Brewfile) | [Brewfile.app-store](private/Brewfile.app-store) | QR code |
 
 ## Set up a new Mac
 
-Sign into the Mac App Store with the Apple Account that owns your apps. Keep
-your Mac admin password handy for Homebrew or app installers. Both profiles
-require an Apple silicon Mac running macOS 14 or later. Use macOS 15 or later
-for [official Homebrew support](https://docs.brew.sh/Installation#macos-requirements).
+Keep your Mac admin password handy for Homebrew or app installers. Both
+profiles require an Apple silicon Mac running macOS 14 or later. Use macOS 15
+or later for [official Homebrew support](https://docs.brew.sh/Installation#macos-requirements).
+Mac App Store sign-in is only needed for the optional app installation.
 
 Install the Apple Command Line Tools if they aren't already installed:
 
@@ -65,8 +65,8 @@ packages. You can run setup directly if you don't need a separate check.
 1. Asks for `work` or `private` and checks platform compatibility, Command Line
    Tools, and config paths. If it opens Apple's tools installer, finish the
    installation and rerun setup.
-2. Finds or installs Homebrew and installs missing formulae, casks, App Store
-   apps, and VS Code extensions from the selected Brewfile. Setup skips
+2. Finds or installs Homebrew and installs missing formulae, casks, and VS
+   Code extensions from the selected core Brewfile. Setup skips
    routine upgrades and cache cleanup. Homebrew may still upgrade a dependency
    needed by a new package. It also installs NvChad if there is no existing
    Neovim config.
@@ -77,6 +77,8 @@ packages. You can run setup directly if you don't need a separate check.
 4. Applies [Dock](scripts/configure-dock.sh) and
    [menu bar](scripts/configure-menubar.sh) preferences, then configures GnuPG
    to use `pinentry-mac` and reloads the agent. It does not import signing keys.
+5. Reports that App Store apps were deferred and prints the command to install
+   them separately.
 
 Setup stops when a step fails. To rerun just software installation or config
 linking, pass the profile explicitly, for example:
@@ -85,6 +87,19 @@ linking, pass the profile explicitly, for example:
 /bin/bash "$HOME/.config-files/scripts/install-software.sh" private
 /bin/bash "$HOME/.config-files/scripts/link-config.sh" private
 ```
+
+### Install Mac App Store apps
+
+When you're ready, sign into the App Store with the Apple Account that owns
+your apps. Run the command below with your profile (`private` or `work`). It
+only installs `mas` and the apps listed in that profile's `Brewfile.app-store`.
+
+```shell
+/bin/bash "$HOME/.config-files/scripts/install-software.sh" --app-store private
+```
+
+If an app fails to download, fix the reported error and rerun the same command.
+You don't need to rerun core setup.
 
 ## After setup
 
@@ -116,11 +131,13 @@ Switching profiles doesn't uninstall packages from the previous profile.
 
 ### Upgrade packages and clean up separately
 
-To upgrade packages from a profile, use its Brewfile explicitly:
+To upgrade core packages from a profile, use its Brewfile explicitly:
 
 ```shell
 brew bundle upgrade --file "$HOME/.config-files/private/Brewfile"
 ```
+
+Use `Brewfile.app-store` instead to upgrade the App Store apps in that profile.
 
 Cleanup is separate and applies to Homebrew globally, not just that profile.
 Preview what would be removed before running it:

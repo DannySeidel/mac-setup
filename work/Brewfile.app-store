@@ -1,0 +1,4 @@
+brew "mas"
+
+mas "rcmd", id: 1596283165
+mas "Xnip", id: 1221250572

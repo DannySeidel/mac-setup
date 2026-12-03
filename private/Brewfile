@@ -2,9 +2,6 @@
 cask "raycast"
 cask "ardia"
 cask "karabiner-elements"
-brew "mas"
-mas "Bitwarden", id: 1352778147
-mas "rcmd", id: 1596283165
 brew "neovim"
 brew "zsh-autosuggestions"
 brew "zsh-fast-syntax-highlighting"
@@ -59,13 +56,6 @@ cask "upscayl"
 cask "visual-studio-code"
 cask "vivid-app"
 cask "whatsapp"
-
-# Mac App Store
-mas "Bakery", id: 1575220747
-mas "Crouton", id: 1461650987
-mas "Flighty", id: 1358823008
-mas "Hidden Bar", id: 1452453066
-mas "Xnip", id: 1221250572
 
 # VS Code
 vscode "arjun.swagger-viewer"

@@ -1,8 +1,6 @@
 # Important
 cask "raycast"
 cask "karabiner-elements"
-brew "mas"
-mas "rcmd", id: 1596283165
 brew "neovim"
 brew "zsh-autosuggestions"
 brew "zsh-fast-syntax-highlighting"
@@ -42,9 +40,6 @@ cask "hammerspoon"
 cask "itsycal"
 cask "proxyman"
 cask "visual-studio-code"
-
-# Mac App Store
-mas "Xnip", id: 1221250572
 
 # VS Code
 vscode "arjun.swagger-viewer"

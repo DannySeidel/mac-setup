@@ -1,9 +1,14 @@
 #!/bin/bash
 set -e
 
-case "${1:-}" in
-    work|private) profile=$1 ;;
-    *) echo "Usage: install-software.sh <work|private>" >&2; exit 1 ;;
+manifest=Brewfile
+if [[ ${1:-} == --app-store ]]; then
+    manifest=Brewfile.app-store
+    shift
+fi
+case "$#:${1:-}" in
+    1:work|1:private) profile=$1 ;;
+    *) echo "Usage: install-software.sh [--app-store] <work|private>" >&2; exit 1 ;;
 esac
 
 find_brew() {
@@ -27,7 +32,7 @@ install_homebrew() (
     /bin/bash "$installer"
 )
 
-brewfile="$HOME/.config-files/$profile/Brewfile"
+brewfile="$HOME/.config-files/$profile/$manifest"
 if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
     echo "Missing or unreadable Brewfile: $brewfile" >&2
     exit 1
@@ -44,15 +49,17 @@ fi
 brew_prefix=$("$brew_bin" --prefix)
 export PATH="$brew_prefix/bin:$brew_prefix/sbin:$PATH"
 
-echo "Installing missing packages from the $profile Brewfile..."
+echo "Installing missing packages from $profile/$manifest..."
 HOMEBREW_NO_INSTALL_CLEANUP=1 "$brew_bin" bundle install --no-upgrade --file "$brewfile"
 
-nvim_config="$HOME/.config/nvim"
-if [[ ! -e "$nvim_config" && ! -L "$nvim_config" ]]; then
-    echo "Installing NvChad..."
-    mkdir -p "$HOME/.config"
-    git clone https://github.com/NvChad/starter "$nvim_config"
-else
-    echo "Keeping existing Neovim config at $nvim_config."
+if [[ "$manifest" == Brewfile ]]; then
+    nvim_config="$HOME/.config/nvim"
+    if [[ ! -e "$nvim_config" && ! -L "$nvim_config" ]]; then
+        echo "Installing NvChad..."
+        mkdir -p "$HOME/.config"
+        git clone https://github.com/NvChad/starter "$nvim_config"
+    else
+        echo "Keeping existing Neovim config at $nvim_config."
+    fi
 fi
 

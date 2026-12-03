@@ -108,3 +108,7 @@ source "$repo_dir/scripts/install-software.sh" "$profile"
 for script in "${setup_scripts[@]}"; do
     /bin/bash -e "$repo_dir/scripts/$script.sh"
 done
+
+printf '\nCore setup complete. Mac App Store apps in %s were deferred.\n' "$profile/Brewfile.app-store"
+printf 'After signing into the App Store, install them with:\n  /bin/bash %q --app-store %s\n' \
+    "$repo_dir/scripts/install-software.sh" "$profile"

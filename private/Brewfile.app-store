@@ -1,0 +1,9 @@
+brew "mas"
+
+mas "Bitwarden", id: 1352778147
+mas "rcmd", id: 1596283165
+mas "Bakery", id: 1575220747
+mas "Crouton", id: 1461650987
+mas "Flighty", id: 1358823008
+mas "Hidden Bar", id: 1452453066
+mas "Xnip", id: 1221250572
