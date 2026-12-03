@@ -1,18 +1,35 @@
-# /bin/bash
+#!/bin/bash
+set -e
+
+link_config() {
+    local source="$HOME/.config-files/$1" destination="$HOME/$2"
+    if [[ ! -e "$source" ]]; then
+        echo "Missing configuration source: $source" >&2
+        return 1
+    fi
+    if [[ -L "$destination" && "$destination" -ef "$source" ]]; then
+        return
+    fi
+    if [[ -e "$destination" || -L "$destination" ]]; then
+        echo "Not replacing existing configuration: $destination" >&2
+        return 1
+    fi
+    mkdir -p "$(dirname "$destination")"
+    ln -sh "$source" "$destination"
+}
 
 echo "Linking config files..."
-ln -s ~/.config-files/.vimrc ~/.vimrc
-ln -s ~/.config-files/.p10k.zsh ~/.p10k.zsh
-ln -s ~/.config-files/.zshrc ~/.zshrc
-ln -s ~/.config-files/.hushlogin ~/.hushlogin
+link_config .vimrc .vimrc
+link_config .p10k.zsh .p10k.zsh
+link_config .zshrc .zshrc
+link_config .hushlogin .hushlogin
 
-ln -s ~/.config-files/vscode/settings.json ~/Library/Application\ Support/Code/User/settings.json
-ln -s ~/.config-files/vscode/keybindings.json ~/Library/Application\ Support/Code/User/keybindings.json
+link_config vscode/settings.json "Library/Application Support/Code/User/settings.json"
+link_config vscode/keybindings.json "Library/Application Support/Code/User/keybindings.json"
 
-ln -s ~/.config-files/git/.gitconfig ~/.gitconfig
-ln -s ~/.config-files/git/.gitconfig-private ~/.gitconfig-private
-ln -s ~/.config-files/git/.gitconfig-work ~/.gitconfig-work
-ln -s ~/.config-files/git/.gitconfig-gitlab ~/.gitconfig-gitlab
+link_config git/.gitconfig .gitconfig
+link_config git/.gitconfig-private .gitconfig-private
+link_config git/.gitconfig-work .gitconfig-work
 
-ln -s ~/.config-files/karabiner ~/.config/karabiner
+link_config karabiner .config/karabiner
 

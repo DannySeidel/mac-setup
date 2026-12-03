@@ -17,6 +17,10 @@ If you haven't set up a SSH key yet, you can do so following the instructions un
 
 If you don't want to use a SSH key, consider using HTTPS for cloning the repo.
 
+If setup opens the Command Line Tools installer, finish the installation and
+rerun setup. It reuses an existing `~/.config-files` checkout and stops at the
+first failed step instead of continuing with a partial setup.
+
 ## Steps
 
 ### 1. Install Apple Command Line Tools:
@@ -31,28 +35,19 @@ git clone git@github.com:DannySeidel/mac-setup.git ~/.config-files
 
 ### 3. Run setup scripts:
 
-The scripts do the following:
+`bash ~/.config-files/scripts/mac-setup.sh` runs these steps in order:
 
-`bash ~/.config-files/scripts/link-config.sh` to create symlinks in the home directory to the files in the repo.
+`bash ~/.config-files/scripts/install-software.sh` finds or installs Homebrew,
+runs the Brewfile, installs NvChad if there is no existing Neovim config, and
+cleans the Homebrew cache. Setup makes Homebrew available to later steps in the
+same run without requiring a new terminal.
 
-`link-config.sh` looks like this:
-```shell
-# Terminal config files
-ln -s ~/.config-files/.vimrc ~/.vimrc
-ln -s ~/.config-files/.p10k.zsh ~/.p10k.zsh
-ln -s ~/.config-files/.zshrc ~/.zshrc
-ln -s ~/.config-files/.hushlogin ~/.hushlogin
+Ardia requires Apple silicon and macOS 14 (Sonoma) or later.
 
-# vscode config files
-ln -s ~/.config-files/vscode/settings.json ~/Library/Application\ Support/Code/User/settings.json
-ln -s ~/.config-files/vscode/keybindings.json ~/Library/Application\ Support/Code/User/keybindings.json
-
-# Path specific git config
-ln -s ~/.config-files/git/.gitconfig ~/.gitconfig
-ln -s ~/.config-files/git/.gitconfig-private ~/.gitconfig-private
-ln -s ~/.config-files/git/.gitconfig-work ~/.gitconfig-work
-ln -s ~/.config-files/git/.gitconfig-gitlab ~/.gitconfig-gitlab
-```
+`bash ~/.config-files/scripts/link-config.sh` links terminal, VS Code, Git, and
+Karabiner configuration into the home directory. It creates missing parent
+directories and keeps correct links. If a destination already has another
+file or link, move it aside before rerunning setup.
 
 `bash ~/.config-files/scripts/configure-dock.sh` to configure the Dock to my preferences:
 
@@ -78,25 +73,6 @@ defaults write com.apple.dock autohide-delay -float 3
 
 # Restart the Dock
 killall Dock
-```
-
-`bash ~/.config-files/scripts/install-software.sh` to install Brew and all software listed in the Brewfile.
-
-Ardia requires Apple silicon and macOS 14 (Sonoma) or later.
-
-`install-software.sh` looks like this:
-```shell
-# Install brew
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-
-# Install listed software via brew
-brew bundle --file ~/.config-files/Brewfile
-
-# Install p10k
-brew install romkatv/powerlevel10k/powerlevel10k
-
-# Clear brew cache
-brew cleanup --prune=all
 ```
 
 `bash ~/.config-files/scripts/configure-menubar.sh` to configure the Menu bar to my preferences:

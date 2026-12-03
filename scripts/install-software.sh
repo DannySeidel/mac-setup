@@ -1,18 +1,56 @@
-# /bin/bash
+#!/bin/bash
+set -e
 
-# Install brew
-echo "Installing brew..."
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+find_brew() {
+    local candidate
+    if command -v brew; then
+        return
+    fi
+    for candidate in /opt/homebrew/bin/brew /usr/local/bin/brew; do
+        if [[ -x "$candidate" ]]; then
+            printf '%s\n' "$candidate"
+            return
+        fi
+    done
+    return 1
+}
 
-# Install listed software via brew
+install_homebrew() (
+    installer=$(mktemp)
+    trap 'rm -f "$installer"' EXIT
+    curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$installer"
+    /bin/bash "$installer"
+)
+
+brewfile="$HOME/.config-files/Brewfile"
+if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
+    echo "Missing or unreadable Brewfile: $brewfile" >&2
+    exit 1
+fi
+
+if ! brew_bin=$(find_brew); then
+    echo "Installing Homebrew..."
+    install_homebrew
+    if ! brew_bin=$(find_brew); then
+        echo "Homebrew was not found on PATH or in its default locations after installation." >&2
+        exit 1
+    fi
+fi
+brew_prefix=$("$brew_bin" --prefix)
+export PATH="$brew_prefix/bin:$brew_prefix/sbin:$PATH"
+
 echo "Installing Brewfile contents..."
-brew bundle --file ~/.config-files/Brewfile
+"$brew_bin" bundle --file "$brewfile"
 
-# Install NvChad
-echo "Installing NvChad..." 
-git clone https://github.com/NvChad/starter ~/.config/nvim
+nvim_config="$HOME/.config/nvim"
+if [[ ! -e "$nvim_config" && ! -L "$nvim_config" ]]; then
+    echo "Installing NvChad..."
+    mkdir -p "$HOME/.config"
+    git clone https://github.com/NvChad/starter "$nvim_config"
+else
+    echo "Keeping existing Neovim config at $nvim_config."
+fi
 
-# Clear brew cache
 echo "Cleaning brew cache..."
-brew cleanup --prune=all
+"$brew_bin" cleanup --prune=all
 
