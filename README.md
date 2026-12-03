@@ -113,3 +113,12 @@ killall TV
 defaults write company.thebrowser.Browser AppleMenuBarVisibleInFullscreen -bool false
 killall Arc; open -a Arc
 ```
+
+`bash ~/.config-files/scripts/configure-gpg.sh` to configure the GnuPG agent
+after installing the Brewfile contents. The script sets `pinentry-program` in
+the active GnuPG home (`~/.gnupg` by default), keeps other agent settings, and
+reloads the agent. If `gpg-agent.conf` is a symlink, update its target manually
+instead.
+
+On the next GPG passphrase prompt, select **Save in Keychain** if you want macOS
+to remember the passphrase. The script does not enable this automatically.
