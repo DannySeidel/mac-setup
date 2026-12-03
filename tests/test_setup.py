@@ -189,6 +189,57 @@ esac
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertEqual(retry_calls, calls)
 
+    def run_terminal(self, prefix, *, login):
+        shutil.copyfile(REPO / ".zshrc", self.checkout / ".zshrc")
+        shutil.copytree(REPO / "aliases", self.checkout / "aliases")
+        (self.home / ".zshrc").symlink_to(self.checkout / ".zshrc")
+        self.log.write_text("")
+        return subprocess.run(
+            [
+                "/bin/zsh", "-d", "-i", *(["-l"] if login else []), "-c",
+                'print -rl -- "$HOMEBREW_PREFIX" "$path[1]" "$path[2]" "$EDITOR"',
+            ],
+            env={**self.env, "FIXTURE_PREFIX": str(prefix), "ZDOTDIR": str(self.home)},
+            capture_output=True, text=True, timeout=30,
+        )
+
+    def test_login_terminal_finds_homebrew_without_optional_tools(self):
+        prefix = self.home / "custom brew"
+        (prefix / "bin").mkdir(parents=True)
+
+        result = self.run_terminal(prefix, login=True)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(
+            result.stdout.splitlines(),
+            [str(prefix), str(prefix / "bin"), str(prefix / "sbin"), "vim"],
+        )
+
+    def test_interactive_terminal_loads_optional_tools_once(self):
+        prefix = self.bin.parent
+        self.stub("nvim", "exit 99")
+        self.stub("fzf", """test "$*" = --zsh; echo 'echo fzf >> "$FIXTURE_LOG"'""")
+        self.stub("zoxide", """test "$*" = 'init --cmd cd zsh'; echo 'echo zoxide >> "$FIXTURE_LOG"'""")
+        self.stub("rbenv", """test "$*" = 'init - zsh'; echo 'echo rbenv >> "$FIXTURE_LOG"'""")
+        nvm_dir = self.home / ".nvm"
+        nvm_dir.mkdir()
+        (nvm_dir / "nvm.sh").write_text('echo nvm >> "$FIXTURE_LOG"\n')
+        (nvm_dir / "bash_completion").write_text('echo nvm-completion >> "$FIXTURE_LOG"\n')
+        plugin = prefix / "share/zsh-autosuggestions/zsh-autosuggestions.zsh"
+        plugin.parent.mkdir(parents=True)
+        plugin.write_text('echo autosuggestions >> "$FIXTURE_LOG"\n')
+
+        result = self.run_terminal(prefix, login=False)
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(result.stderr, "")
+        self.assertEqual(result.stdout.splitlines()[-1], "nvim")
+        self.assertCountEqual(
+            self.log.read_text().splitlines(),
+            ["autosuggestions", "zoxide", "fzf", "rbenv", "nvm", "nvm-completion"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

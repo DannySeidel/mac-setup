@@ -103,6 +103,9 @@ You don't need to rerun core setup.
 
 ## After setup
 
+- **Terminal:** Open a new Zsh terminal to pick up Homebrew and the linked shell
+  config. It finds Homebrew on `PATH` or in its standard macOS locations and
+  loads optional tools such as `rbenv` and `nvm` only if installed.
 - **Raycast:** In **Settings > Script Commands > Add Script Directory**, add
   `~/.config-files/raycast/scripts` once. Setup points that path at the selected
   profile. Remove any separately registered profile directory to avoid duplicates.
@@ -159,7 +162,7 @@ python3 tests/test_setup.py -v
 
 The tests use disposable homes and stub package installs, network calls,
 GnuPG, and GUI commands. They cover both profiles, reruns, preflight conflicts,
-failed installs, App Store retries, and which scripts Raycast can see on disk.
+failed installs, App Store retries, terminal startup, and Raycast script links.
 
 For a GUI smoke test, use a clean Mac or a disposable Apple silicon macOS VM
 with a desktop session. Run `--check`, then setup. Confirm the Dock and
