@@ -106,7 +106,9 @@ You don't need to rerun core setup.
 - **Terminal:** Open a new Zsh terminal to pick up Homebrew and the linked shell
   config. It finds Homebrew on `PATH` or in its standard macOS locations and
   loads optional tools such as `rbenv` and `nvm` only if installed.
-- **Raycast:** In **Settings > Script Commands > Add Script Directory**, add
+- **Raycast:** Sign in and enable [Cloud Sync](https://manual.raycast.com/cloud-sync)
+  to restore your synced settings. Cloud Sync does not copy local Script Command
+  files. In **Settings > Script Commands > Add Script Directory**, add
   `~/.config-files/raycast/scripts` once. Setup points that path at the selected
   profile. Remove any separately registered profile directory to avoid duplicates.
 - **Git signing:** Import the matching GPG private key from a secure backup
@@ -115,9 +117,9 @@ You don't need to rerun core setup.
 - **Containers:** Run `colima start` before using Docker. Both profiles install
   Colima and the Docker CLI, not Docker Desktop.
 - **Manual imports:** rcmd Classic settings, [app settings](app-settings/),
-  [iTerm settings](iterm/), and the [Raycast export](raycast/) are not restored
-  automatically. The [file conversion helper](automations/change-filetype.sh)
-  is available but not run by setup.
+  and [iTerm settings](iterm/) are not restored automatically. The
+  [file conversion helper](automations/change-filetype.sh) is available but
+  not run by setup.
 
 ## Update an existing Mac
 
