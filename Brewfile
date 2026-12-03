@@ -1,10 +1,6 @@
-tap "damascenorafael/tap"
-tap "homebrew/bundle"
-tap "homebrew/services"
-
 # Import
 cask "raycast"
-cask "arc"
+cask "ardia"
 cask "karabiner-elements"
 brew "mas"
 mas "Bitwarden", id: 1352778147
@@ -44,8 +40,7 @@ brew "node"
 brew "pinentry-mac"
 brew "pnpm"
 brew "pyenv"
-brew "python@3.9"
-brew "python@3.10"
+brew "python"
 brew "speedtest-cli"
 brew "thefuck"
 brew "typst"

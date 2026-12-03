@@ -82,6 +82,8 @@ killall Dock
 
 `bash ~/.config-files/scripts/install-software.sh` to install Brew and all software listed in the Brewfile.
 
+Ardia requires Apple silicon and macOS 14 (Sonoma) or later.
+
 `install-software.sh` looks like this:
 ```shell
 # Install brew
@@ -106,12 +108,11 @@ brew cleanup --prune=all
 echo "Configuring Menu bar..."
 defaults write NSGlobalDomain _HIHideMenuBar -bool false
 
-# hide the Menu bar in the TV app and Arc
+# hide the Menu bar in the TV app
 defaults write com.apple.TV AppleMenuBarVisibleInFullscreen -bool false
-killall TV
-
-defaults write company.thebrowser.Browser AppleMenuBarVisibleInFullscreen -bool false
-killall Arc; open -a Arc
+if pgrep -x TV >/dev/null; then
+    killall TV
+fi
 ```
 
 `bash ~/.config-files/scripts/configure-gpg.sh` to configure the GnuPG agent
