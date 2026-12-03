@@ -1,0 +1,194 @@
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+class SetupTests(unittest.TestCase):
+    def setUp(self):
+        temporary = tempfile.TemporaryDirectory(prefix="mac-setup-test-")
+        self.addCleanup(temporary.cleanup)
+        root = Path(temporary.name).resolve()
+        self.home = root / "home with spaces"
+        self.checkout = self.home / ".config-files"
+        self.checkout.mkdir(parents=True)
+        self.log = root / "calls"
+        self.log.touch()
+        tools = root / "tools"
+        self.bin = tools / "bin"
+        self.bin.mkdir(parents=True)
+        self.gpg_home = self.home / "GnuPG"
+        self.env = {
+            "HOME": str(self.home),
+            "GNUPGHOME": str(self.gpg_home),
+            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "GIT_CONFIG_NOSYSTEM": "1",
+            "FIXTURE_LOG": str(self.log),
+            "FIXTURE_PREFIX": str(tools),
+        }
+
+        for path in (
+            "scripts", "raycast/shared-scripts",
+            "private/raycast/scripts", "work/raycast/scripts",
+        ):
+            shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
+        for profile in ("work", "private"):
+            for name in ("Brewfile", "Brewfile.app-store"):
+                path = Path(profile) / name
+                shutil.copyfile(REPO / path, self.checkout / path)
+        for path in (
+            ".vimrc", ".p10k.zsh", ".zshrc", ".hushlogin", "vscode/settings.json",
+            "vscode/keybindings.json", "git/.gitconfig", "work/git/.gitconfig",
+            "private/git/.gitconfig", "karabiner/karabiner.json",
+        ):
+            target = self.checkout / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.touch()
+        subprocess.run(
+            ["/usr/bin/git", "init", "-q", str(self.checkout)],
+            env=self.env, check=True,
+        )
+
+        self.stub("uname", 'case "$1" in -s) echo Darwin;; -m) echo arm64;; *) exit 99;; esac')
+        self.stub("sw_vers", 'echo 15.4')
+        self.stub("xcode-select", 'test "$*" = -p')
+        self.stub("xcrun", 'test "$*" = "--no-cache --find clang"')
+        self.stub("curl", 'echo "unexpected network request" >> "$FIXTURE_LOG"; exit 99')
+        self.stub("git", '''
+case "$1:$2" in
+    "-C:$HOME/.config-files") exec /usr/bin/git "$@" ;;
+    clone:https://github.com/NvChad/starter)
+        mkdir "$3"; echo nvchad >> "$FIXTURE_LOG" ;;
+    *) exit 99 ;;
+esac
+''')
+        self.stub("brew", '''
+case "$1" in
+    --prefix) printf '%s\\n' "$FIXTURE_PREFIX" ;;
+    bundle)
+        test "$#:$2:$3:$4" = '5:install:--no-upgrade:--file'
+        test "$HOMEBREW_NO_INSTALL_CLEANUP" = 1
+        test -f "$5"
+        printf 'bundle:%s\\n' "$5" >> "$FIXTURE_LOG"
+        exit "${BUNDLE_STATUS:-0}" ;;
+    *) exit 99 ;;
+esac
+''')
+        self.stub("gpgconf", '''
+case "$*" in
+    '--list-dirs homedir') printf '%s\\n' "$GNUPGHOME" ;;
+    '--reload gpg-agent') echo gpg-reload >> "$FIXTURE_LOG" ;;
+    *) exit 99 ;;
+esac
+''')
+        self.stub("pinentry-mac", "exit 99")
+        for name in ("defaults", "killall"):
+            self.stub(name, f'printf \'{name}:%s\\n\' "$*" >> "$FIXTURE_LOG"')
+        self.stub("pgrep", 'exit 1')  # TV is not running.
+
+    def stub(self, name, body):
+        executable = self.bin / name
+        executable.write_text(f"#!/bin/bash\nset -e\n{body}\n")
+        executable.chmod(0o755)
+
+    def run_script(self, script, *args, profile="", bundle_status=0):
+        self.log.write_text("")
+        result = subprocess.run(
+            ["/bin/bash", str(self.checkout / "scripts" / script), *args],
+            input=f"{profile}\n",
+            env={**self.env, "BUNDLE_STATUS": str(bundle_status)},
+            capture_output=True, text=True, timeout=30,
+        )
+        return result, self.log.read_text().splitlines()
+
+    def assert_profile_setup(self, profile, expected_commands):
+        result, calls = self.run_script("mac-setup.sh", profile=profile)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        core_bundle = f"bundle:{self.checkout}/{profile}/Brewfile"
+        self.assertEqual([call for call in calls if call.startswith("bundle:")], [core_bundle])
+        self.assertIn("nvchad", calls)
+        self.assertIn("killall:Dock", calls)
+        self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
+        self.assertIn("gpg-reload", calls)
+        self.assertIn(f"--app-store {profile}", result.stdout)
+        identity = self.home / ".gitconfig-profile"
+        self.assertTrue(identity.is_symlink())
+        self.assertEqual(identity.resolve(), self.checkout / profile / "git/.gitconfig")
+        raycast = self.checkout / "raycast/scripts"
+        self.assertTrue(raycast.is_symlink())
+        self.assertEqual(raycast.resolve(), self.checkout / profile / "raycast/scripts")
+        self.assertEqual({script.name for script in raycast.iterdir()}, expected_commands)
+        qr = raycast / "create-qr-code.swift"
+        self.assertEqual(qr.resolve(), self.checkout / "raycast/shared-scripts/create-qr-code.swift")
+        self.assertTrue(os.access(qr, os.X_OK))
+
+        nvim_config = self.home / ".config/nvim/init.lua"
+        nvim_config.write_text("-- keep local config\n")
+        link_inode = raycast.lstat().st_ino
+        result, calls = self.run_script("mac-setup.sh", profile=profile)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual([call for call in calls if call.startswith("bundle:")], [core_bundle])
+        self.assertNotIn("nvchad", calls)
+        self.assertEqual(nvim_config.read_text(), "-- keep local config\n")
+        self.assertEqual(raycast.lstat().st_ino, link_inode)
+        self.assertFalse((raycast / "scripts").exists())
+
+    def test_work_profile_and_rerun(self):
+        self.assert_profile_setup("work", {
+            "create-qr-code.swift", "copy-browser-tab-url.sh",
+            "demote-privileges.sh", "elevate-privileges.sh",
+        })
+
+    def test_private_profile_and_rerun(self):
+        self.assert_profile_setup("private", {"create-qr-code.swift"})
+
+    def test_preflight_is_read_only(self):
+        before = {path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}
+        result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Preflight passed", result.stdout)
+        self.assertEqual(calls, [])
+        self.assertEqual({path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}, before)
+
+    def test_conflicts_stop_setup_before_install(self):
+        zshrc = self.home / ".zshrc"
+        zshrc.write_text("keep my shell config\n")
+        gitconfig = self.home / ".gitconfig"
+        gitconfig.symlink_to(self.home / "missing-gitconfig")
+        for args in (("--check",), ()):
+            with self.subTest(args=args):
+                result, calls = self.run_script("mac-setup.sh", *args, profile="work")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn(str(zshrc), result.stderr)
+                self.assertIn(str(gitconfig), result.stderr)
+                self.assertEqual(calls, [])
+                self.assertEqual(zshrc.read_text(), "keep my shell config\n")
+                self.assertTrue(gitconfig.is_symlink())
+
+    def test_failed_install_does_not_apply_config(self):
+        result, calls = self.run_script("mac-setup.sh", profile="private", bundle_status=42)
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertEqual(calls, [f"bundle:{self.checkout}/private/Brewfile"])
+        self.assertFalse((self.home / ".zshrc").exists())
+        self.assertFalse(self.gpg_home.exists())
+
+    def test_app_store_retry_does_not_run_core_setup(self):
+        for profile in ("work", "private"):
+            with self.subTest(profile=profile):
+                result, calls = self.run_script(
+                    "install-software.sh", "--app-store", profile, bundle_status=42,
+                )
+                self.assertEqual(result.returncode, 42, result.stderr)
+                self.assertEqual(calls, [f"bundle:{self.checkout}/{profile}/Brewfile.app-store"])
+                result, retry_calls = self.run_script("install-software.sh", "--app-store", profile)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(retry_calls, calls)
+
+
+if __name__ == "__main__":
+    unittest.main()

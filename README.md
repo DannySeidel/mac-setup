@@ -148,3 +148,22 @@ brew cleanup
 ```
 
 Use `brew cleanup --prune=all` only if you intend to purge the download cache.
+
+## Test setup changes
+
+On macOS with Command Line Tools and Python 3, run this from the checkout:
+
+```shell
+python3 tests/test_setup.py -v
+```
+
+The tests use disposable homes and stub package installs, network calls,
+GnuPG, and GUI commands. They cover both profiles, reruns, preflight conflicts,
+failed installs, App Store retries, and which scripts Raycast can see on disk.
+
+For a GUI smoke test, use a clean Mac or a disposable Apple silicon macOS VM
+with a desktop session. Run `--check`, then setup. Confirm the Dock and
+fullscreen menu bar settings, register the Raycast script directory and check
+the commands for the selected profile, and verify that GnuPG uses the graphical
+passphrase prompt with a disposable signing key. These checks are not part of
+the automated suite.
