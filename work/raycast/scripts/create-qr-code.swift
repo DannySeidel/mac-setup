@@ -1,0 +1,1 @@
+../../../raycast/shared-scripts/create-qr-code.swift

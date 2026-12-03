@@ -1,4 +1,4 @@
-# Import
+# Important
 cask "raycast"
 cask "ardia"
 cask "karabiner-elements"
@@ -155,4 +155,3 @@ vscode "wallabyjs.console-ninja"
 vscode "wix.vscode-import-cost"
 vscode "yoavbls.pretty-ts-errors"
 vscode "yzane.markdown-pdf"
-

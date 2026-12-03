@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e
 
+case "${1:-}" in
+    work|private) profile=$1 ;;
+    *) echo "Usage: install-software.sh <work|private>" >&2; exit 1 ;;
+esac
+
 find_brew() {
     local candidate
     if command -v brew; then
@@ -22,7 +27,7 @@ install_homebrew() (
     /bin/bash "$installer"
 )
 
-brewfile="$HOME/.config-files/Brewfile"
+brewfile="$HOME/.config-files/$profile/Brewfile"
 if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
     echo "Missing or unreadable Brewfile: $brewfile" >&2
     exit 1
@@ -39,7 +44,7 @@ fi
 brew_prefix=$("$brew_bin" --prefix)
 export PATH="$brew_prefix/bin:$brew_prefix/sbin:$PATH"
 
-echo "Installing Brewfile contents..."
+echo "Installing $profile Brewfile contents..."
 "$brew_bin" bundle --file "$brewfile"
 
 nvim_config="$HOME/.config/nvim"

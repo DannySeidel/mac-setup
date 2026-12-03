@@ -25,3 +25,7 @@
 [pull]
   rebase = true
 
+# The selected laptop profile overrides the legacy path-based identities.
+[include]
+  path = ~/.gitconfig-profile
+

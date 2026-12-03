@@ -1,6 +1,11 @@
 #!/bin/bash
 set -e
 
+case "${1:-}" in
+    work|private) profile=$1 ;;
+    *) echo "Usage: link-config.sh <work|private>" >&2; exit 1 ;;
+esac
+
 link_config() {
     local source="$HOME/.config-files/$1" destination="$HOME/$2"
     if [[ ! -e "$source" ]]; then
@@ -28,8 +33,8 @@ link_config vscode/settings.json "Library/Application Support/Code/User/settings
 link_config vscode/keybindings.json "Library/Application Support/Code/User/keybindings.json"
 
 link_config git/.gitconfig .gitconfig
-link_config git/.gitconfig-private .gitconfig-private
-link_config git/.gitconfig-work .gitconfig-work
+link_config "$profile/git/.gitconfig" .gitconfig-profile
 
 link_config karabiner .config/karabiner
+link_config "$profile/raycast/scripts" .config-files/raycast/scripts
 

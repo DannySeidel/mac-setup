@@ -11,6 +11,11 @@ To run all listed steps, download and execute the `mac-setup.sh` file with:
 ```shell
 /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/DannySeidel/mac-setup/main/scripts/mac-setup.sh)"
 ```
+
+At the first prompt, enter `work` or `private`. Setup uses that directory's
+Brewfile, Git identity, and Raycast scripts. The Brewfiles start with the same
+packages and can be edited independently.
+
 Note that SSH is used to clone the repo. That means you should have set up a SSH key for github, otherwise it will not work.
 
 If you haven't set up a SSH key yet, you can do so following the instructions under this link: [Generating a SSH Key](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/generating-a-new-ssh-key-and-adding-it-to-the-ssh-agent)
@@ -37,17 +42,22 @@ git clone git@github.com:DannySeidel/mac-setup.git ~/.config-files
 
 `bash ~/.config-files/scripts/mac-setup.sh` runs these steps in order:
 
-`bash ~/.config-files/scripts/install-software.sh` finds or installs Homebrew,
-runs the Brewfile, installs NvChad if there is no existing Neovim config, and
-cleans the Homebrew cache. Setup makes Homebrew available to later steps in the
-same run without requiring a new terminal.
+`install-software.sh` finds or installs Homebrew, runs the selected profile's
+Brewfile, installs NvChad if there is no existing Neovim config, and cleans the
+Homebrew cache. Setup makes Homebrew available to later steps in the same run
+without requiring a new terminal.
 
 Ardia requires Apple silicon and macOS 14 (Sonoma) or later.
 
-`bash ~/.config-files/scripts/link-config.sh` links terminal, VS Code, Git, and
-Karabiner configuration into the home directory. It creates missing parent
-directories and keeps correct links. If a destination already has another
-file or link, move it aside before rerunning setup.
+`link-config.sh` links shared terminal, VS Code, Git, and Karabiner configs and
+sets the selected email and signing key as Git's defaults. It creates missing
+parent directories and keeps correct links. If a destination already has
+another file or link, move it aside before rerunning setup. Git still needs the
+matching private signing key imported separately.
+
+To run either script directly, pass the profile explicitly, for example
+`bash ~/.config-files/scripts/install-software.sh work` or
+`bash ~/.config-files/scripts/link-config.sh private`.
 
 `bash ~/.config-files/scripts/configure-dock.sh` to configure the Dock to my preferences:
 
@@ -99,3 +109,17 @@ instead.
 
 On the next GPG passphrase prompt, select **Save in Keychain** if you want macOS
 to remember the passphrase. The script does not enable this automatically.
+
+### Raycast script commands
+
+After setup, open **Raycast Settings → Script Commands → Add Script Directory**
+and select `~/.config-files/raycast/scripts`. Add only that folder. Setup creates
+it as a symlink to the selected profile's `raycast/scripts` directory. Both
+profiles include the QR code command; only `work` includes the browser URL and
+admin shortcuts. If you previously added the work scripts directory separately,
+remove that registration to avoid duplicates.
+
+### Other manual imports
+
+The app-settings exports, iTerm settings, Raycast export, and file conversion
+helper are shared and are not applied by setup.
