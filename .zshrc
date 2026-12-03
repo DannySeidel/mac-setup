@@ -30,10 +30,6 @@ export HISTFILESIZE=50000
 #forgit
 [ -f $HOMEBREW_PREFIX/share/forgit/forgit.plugin.zsh ] && source $HOMEBREW_PREFIX/share/forgit/forgit.plugin.zsh
 
-# pyenv path
-export PYENV_ROOT="$HOME/.pyenv"
-command -v pyenv >/dev/null || export PATH="$PYENV_ROOT/bin:$PATH"
-
 # android path
 export ANDROID_HOME=$HOME/Library/Android/sdk
 export PATH=$PATH:$ANDROID_HOME/emulator
@@ -47,11 +43,8 @@ export HOMEBREW_EDITOR=nvim
 export PATH="/opt/homebrew/opt/ruby/bin:$PATH"
 export PATH="/usr/local/bin/node:$PATH"
 
-eval $(thefuck --alias)
 eval "$(zoxide init --cmd cd zsh)"
 eval "$(fzf --zsh)"
-
-PATH=~/.console-ninja/.bin:$PATH
 
 # ruby path
 export PATH="$HOME/.rbenv/shims:$PATH"

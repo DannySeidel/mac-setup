@@ -1,7 +1,4 @@
 {
-	"[javascript]": {
-		"editor.defaultFormatter": "esbenp.prettier-vscode"
-	},
 	"[json]": {
 		"editor.defaultFormatter": "vscode.json-language-features"
 	},
@@ -11,13 +8,6 @@
 	"[latex]": {
 		"editor.formatOnSave": true
 	},
-	"[typescript]": {
-		"editor.defaultFormatter": "esbenp.prettier-vscode"
-	},
-	"[typescriptreact]": {
-		"editor.defaultFormatter": "esbenp.prettier-vscode"
-	},
-	"dart.openDevTools": "flutter",
 	"diffEditor.wordWrap": "on",
 	"editor.accessibilitySupport": "off",
 	"editor.fontFamily": "Fira Code",
@@ -51,7 +41,6 @@
 	"typescript.updateImportsOnFileMove.enabled": "always",
 	"workbench.colorCustomizations": {
 		"editor.background": "#1d1f24",
-		"gitlens.trailingLineForegroundColor": "#777c87",
 		"sideBar.background": "#1d1f24",
 		"tree.indentGuidesStroke": "#0080ff"
 	},

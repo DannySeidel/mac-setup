@@ -8,7 +8,6 @@ alias paf='cd ~/development/work/ios-app-framework/'
 
 # shell
 alias c='clear'
-alias p='pnpm'
 alias rf='rm -rf'
 alias ls='lsd'
 alias ll='lsd -l'

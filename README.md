@@ -13,8 +13,8 @@ To run all listed steps, download and execute the `mac-setup.sh` file with:
 ```
 
 At the first prompt, enter `work` or `private`. Setup uses that directory's
-Brewfile, Git identity, and Raycast scripts. The Brewfiles start with the same
-packages and can be edited independently.
+Brewfile, Git identity, and Raycast scripts. Edit `work/Brewfile` or
+`private/Brewfile` to change the packages for that profile.
 
 Note that SSH is used to clone the repo. That means you should have set up a SSH key for github, otherwise it will not work.
 
@@ -47,7 +47,9 @@ Brewfile, installs NvChad if there is no existing Neovim config, and cleans the
 Homebrew cache. Setup makes Homebrew available to later steps in the same run
 without requiring a new terminal.
 
-Ardia requires Apple silicon and macOS 14 (Sonoma) or later.
+Both profiles install Colima and the Docker CLI instead of Docker Desktop.
+Run `colima start` before using Docker. The private profile also installs
+Ardia, which requires Apple silicon and macOS 14 (Sonoma) or later.
 
 `link-config.sh` links shared terminal, VS Code, Git, and Karabiner configs and
 sets the selected email and signing key as Git's defaults. It creates missing
