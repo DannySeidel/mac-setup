@@ -161,6 +161,51 @@ esac
     def test_private_profile_and_rerun(self):
         self.assert_profile_setup("private", {"create-qr-code.swift"})
 
+    def test_config_only_needs_no_install_tools_or_brewfile(self):
+        for name in ("brew", "git", "xcode-select", "xcrun"):
+            self.stub(name, f'echo "unexpected {name}" >> "$FIXTURE_LOG"; exit 99')
+        (self.bin / "pinentry-mac").unlink()
+        (self.checkout / "private/Brewfile").unlink()
+        (self.checkout / "scripts/install-software.sh").unlink()
+
+        result, calls = self.run_script("mac-setup.sh", "--config-only", profile="private")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Software installation was skipped", result.stdout)
+        self.assertIn("Skipping GnuPG setup", result.stderr)
+        self.assertTrue(all(call.startswith(("defaults:", "killall:")) for call in calls), calls)
+        self.assertIn("killall:Dock", calls)
+        self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
+        self.assertTrue((self.home / ".zshrc").is_symlink())
+        self.assertTrue((self.home / ".config/karabiner").is_symlink())
+        self.assertEqual(
+            (self.home / ".gitconfig-profile").resolve(),
+            self.checkout / "private/git/.gitconfig",
+        )
+        self.assertEqual(
+            (self.checkout / "raycast/scripts").resolve(),
+            self.checkout / "private/raycast/scripts",
+        )
+        self.assertFalse((self.home / ".config/nvim").exists())
+        self.assertFalse(self.gpg_home.exists())
+
+    def test_config_only_configures_gpg_using_installed_tools(self):
+        self.stub("brew", 'echo "unexpected brew" >> "$FIXTURE_LOG"; exit 99')
+
+        result, calls = self.run_script("mac-setup.sh", "--config-only", profile="work")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("gpg-reload", calls)
+        self.assertNotIn("unexpected brew", calls)
+        self.assertEqual(
+            (self.gpg_home / "gpg-agent.conf").read_text(),
+            f"pinentry-program {self.bin}/pinentry-mac\n",
+        )
+        self.assertEqual(
+            (self.checkout / "raycast/scripts").resolve(),
+            self.checkout / "work/raycast/scripts",
+        )
+
     def test_preflight_is_read_only(self):
         before = {path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}
         result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
@@ -213,7 +258,7 @@ esac
         zshrc.write_text("keep my shell config\n")
         gitconfig = self.home / ".gitconfig"
         gitconfig.symlink_to(self.home / "missing-gitconfig")
-        for args in (("--check",), ()):
+        for args in (("--check",), ("--config-only",), ()):
             with self.subTest(args=args):
                 result, calls = self.run_script("mac-setup.sh", *args, profile="work")
                 self.assertNotEqual(result.returncode, 0)

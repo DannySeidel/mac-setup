@@ -17,7 +17,27 @@ check_config() {
     fi
 }
 
+check_only=false
 if [[ ${1:-} == --check ]]; then
+    check_only=true
+    shift
+fi
+
+pinentry=
+case "$#:${1:-}" in
+    0:) ;;
+    1:--if-installed)
+        if ! command -v gpgconf >/dev/null || ! pinentry=$(type -P pinentry-mac); then
+            if [[ "$check_only" == false ]]; then
+                echo "Skipping GnuPG setup: gpgconf and pinentry-mac must already be on PATH." >&2
+            fi
+            exit 0
+        fi
+        ;;
+    *) echo "Usage: configure-gpg.sh [--check] [--if-installed]" >&2; exit 1 ;;
+esac
+
+if [[ "$check_only" == true ]]; then
     if command -v gpgconf >/dev/null; then
         gpg_home=$(gpgconf --list-dirs homedir)
     else
@@ -29,8 +49,10 @@ fi
 
 echo "Configuring GnuPG to use pinentry-mac..."
 
-pinentry_prefix=$(brew --prefix pinentry-mac)
-pinentry="$pinentry_prefix/bin/pinentry-mac"
+if [[ -z "$pinentry" ]]; then
+    pinentry_prefix=$(brew --prefix pinentry-mac)
+    pinentry="$pinentry_prefix/bin/pinentry-mac"
+fi
 if [[ ! -x "$pinentry" ]]; then
     echo "pinentry-mac not found at $pinentry. Install the Brewfile contents first." >&2
     exit 1

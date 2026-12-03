@@ -2,9 +2,10 @@
 set -e
 
 case "$#:${1:-}" in
-    0:) check_only=false ;;
-    1:--check) check_only=true ;;
-    *) echo "Usage: mac-setup.sh [--check]" >&2; exit 1 ;;
+    0:) mode=full ;;
+    1:--check) mode=check ;;
+    1:--config-only) mode=config-only ;;
+    *) echo "Usage: mac-setup.sh [--check|--config-only]" >&2; exit 1 ;;
 esac
 
 draw_profile_menu() {
@@ -67,61 +68,79 @@ if [[ $(uname -s) != Darwin ]]; then
     exit 1
 fi
 
-if [[ $(uname -m) != arm64 ]]; then
-    echo "Both profiles require Apple silicon for Raycast. Run setup from a native arm64 Terminal." >&2
-    exit 1
-fi
-
-macos_version=$(sw_vers -productVersion)
-macos_major=${macos_version%%.*}
-case "$macos_major" in
-    ''|*[!0-9]*) echo "Could not determine the macOS version: $macos_version" >&2; exit 1 ;;
-esac
-if (( 10#$macos_major < 14 )); then
-    echo "Setup requires macOS 14 (Sonoma) or later; found $macos_version." >&2
-    exit 1
-fi
-if (( 10#$macos_major == 14 )); then
-    echo "Warning: Homebrew officially supports macOS 15 or later; some installs may fail on $macos_version." >&2
-fi
-
-if ! xcode-select -p >/dev/null 2>&1; then
-    if [[ "$check_only" == true ]]; then
-        echo "Command Line Tools are missing. Run xcode-select --install, then rerun the check." >&2
-    else
-        echo "Finish installing the Command Line Tools in the macOS dialog, then rerun setup." >&2
-        xcode-select --install
-    fi
-    exit 1
-fi
-if ! xcrun --no-cache --find clang >/dev/null; then
-    echo "The selected developer tools are not ready. Fix the Command Line Tools installation and try again." >&2
-    exit 1
-fi
-
 repo_dir="$HOME/.config-files"
-if [[ ! -e "$repo_dir" && ! -L "$repo_dir" ]]; then
-    if [[ "$check_only" == true ]]; then
-        echo "No checkout at $repo_dir. Clone the repo there before running --check." >&2
+
+prepare_install() {
+    if [[ $(uname -m) != arm64 ]]; then
+        echo "Both profiles require Apple silicon for Raycast. Run setup from a native arm64 Terminal." >&2
         exit 1
     fi
-    echo "Cloning config files..."
-    git clone git@github.com:DannySeidel/mac-setup.git "$repo_dir"
-elif ! repo_state=$(git -C "$repo_dir" rev-parse --is-inside-work-tree --show-prefix) || [[ "$repo_state" != true ]]; then
-    echo "Expected a Git checkout at $repo_dir. Move the existing path aside before rerunning setup." >&2
-    exit 1
+
+    macos_version=$(sw_vers -productVersion)
+    macos_major=${macos_version%%.*}
+    case "$macos_major" in
+        ''|*[!0-9]*) echo "Could not determine the macOS version: $macos_version" >&2; exit 1 ;;
+    esac
+    if (( 10#$macos_major < 14 )); then
+        echo "Setup requires macOS 14 (Sonoma) or later; found $macos_version." >&2
+        exit 1
+    fi
+    if (( 10#$macos_major == 14 )); then
+        echo "Warning: Homebrew officially supports macOS 15 or later; some installs may fail on $macos_version." >&2
+    fi
+
+    if ! xcode-select -p >/dev/null 2>&1; then
+        if [[ "$mode" == check ]]; then
+            echo "Command Line Tools are missing. Run xcode-select --install, then rerun the check." >&2
+        else
+            echo "Finish installing the Command Line Tools in the macOS dialog, then rerun setup." >&2
+            xcode-select --install
+        fi
+        exit 1
+    fi
+    if ! xcrun --no-cache --find clang >/dev/null; then
+        echo "The selected developer tools are not ready. Fix the Command Line Tools installation and try again." >&2
+        exit 1
+    fi
+
+    if [[ ! -e "$repo_dir" && ! -L "$repo_dir" ]]; then
+        if [[ "$mode" == check ]]; then
+            echo "No checkout at $repo_dir. Clone the repo there before running --check." >&2
+            exit 1
+        fi
+        echo "Cloning config files..."
+        git clone git@github.com:DannySeidel/mac-setup.git "$repo_dir"
+    elif ! repo_state=$(git -C "$repo_dir" rev-parse --is-inside-work-tree --show-prefix) || [[ "$repo_state" != true ]]; then
+        echo "Expected a Git checkout at $repo_dir. Move the existing path aside before rerunning setup." >&2
+        exit 1
+    fi
+}
+
+gpg_options=()
+if [[ "$mode" == config-only ]]; then
+    if [[ ! -d "$repo_dir" ]]; then
+        echo "No local copy at $repo_dir. Place the repo there before running --config-only." >&2
+        exit 1
+    fi
+    gpg_options=(--if-installed)
+else
+    prepare_install
 fi
 
 echo "Checking setup prerequisites and config paths..."
 failed=0
-brewfile="$repo_dir/$profile/Brewfile"
-if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
-    echo "Missing or unreadable Brewfile: $brewfile" >&2
-    failed=1
+setup_scripts=(configure-dock configure-menubar)
+required_scripts=(link-config "${setup_scripts[@]}" configure-gpg)
+if [[ "$mode" != config-only ]]; then
+    required_scripts+=(install-software)
+    brewfile="$repo_dir/$profile/Brewfile"
+    if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
+        echo "Missing or unreadable Brewfile: $brewfile" >&2
+        failed=1
+    fi
 fi
 
-setup_scripts=(configure-dock configure-menubar configure-gpg)
-for script in install-software link-config "${setup_scripts[@]}"; do
+for script in "${required_scripts[@]}"; do
     if [[ ! -f "$repo_dir/scripts/$script.sh" || ! -r "$repo_dir/scripts/$script.sh" ]]; then
         echo "Missing or unreadable setup script: $repo_dir/scripts/$script.sh" >&2
         failed=1
@@ -132,26 +151,34 @@ if [[ -f "$repo_dir/scripts/link-config.sh" && -r "$repo_dir/scripts/link-config
     /bin/bash "$repo_dir/scripts/link-config.sh" --check "$profile" || failed=1
 fi
 if [[ -f "$repo_dir/scripts/configure-gpg.sh" && -r "$repo_dir/scripts/configure-gpg.sh" ]]; then
-    /bin/bash "$repo_dir/scripts/configure-gpg.sh" --check || failed=1
+    /bin/bash "$repo_dir/scripts/configure-gpg.sh" --check "${gpg_options[@]}" || failed=1
 fi
 if (( failed )); then
     echo "Preflight found problems. No packages or configs were changed." >&2
     exit 1
 fi
-if [[ "$check_only" == true ]]; then
+if [[ "$mode" == check ]]; then
     echo "Preflight passed. No changes were made."
     exit 0
 fi
 
-# Karabiner's background service can create its config directory during installation.
-/bin/bash -e "$repo_dir/scripts/link-config.sh" --karabiner-only "$profile"
+if [[ "$mode" == full ]]; then
+    # Karabiner's background service can create its config directory during installation.
+    /bin/bash -e "$repo_dir/scripts/link-config.sh" --karabiner-only "$profile"
 
-# Source the installer so later steps inherit the Homebrew PATH.
-source "$repo_dir/scripts/install-software.sh" "$profile"
+    # Source the installer so later steps inherit the Homebrew PATH.
+    source "$repo_dir/scripts/install-software.sh" "$profile"
+fi
 /bin/bash -e "$repo_dir/scripts/link-config.sh" "$profile"
 for script in "${setup_scripts[@]}"; do
     /bin/bash -e "$repo_dir/scripts/$script.sh"
 done
+/bin/bash -e "$repo_dir/scripts/configure-gpg.sh" "${gpg_options[@]}"
+
+if [[ "$mode" == config-only ]]; then
+    printf '\nConfig setup complete. Software installation was skipped.\n'
+    exit 0
+fi
 
 printf '\nCore setup complete. Mac App Store apps in %s were deferred.\n' "$profile/Brewfile.app-store"
 printf 'After signing into the App Store, install them with:\n  /bin/bash %q --app-store %s\n' \

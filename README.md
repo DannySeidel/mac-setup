@@ -62,6 +62,20 @@ whether individual packages can be downloaded.
 Choose the same profile. Setup runs the preflight again before installing any
 packages. You can run setup directly if you don't need a separate check.
 
+### Apply configs without installing software
+
+With the repo already at `~/.config-files`, run:
+
+```shell
+/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only
+```
+
+Choose **Work** or **Private**. Setup checks for conflicting files, links the
+shared configs and the selected Git identity and Raycast scripts, and applies
+Dock and menu bar preferences. It doesn't clone the repo or install anything,
+including Command Line Tools, Homebrew, NvChad, or App Store apps. It configures
+the GPG prompt only if `gpgconf` and `pinentry-mac` are already on `PATH`.
+
 ## What setup does
 
 1. Asks for `work` or `private` and checks platform compatibility, Command Line
@@ -138,7 +152,8 @@ git -C "$HOME/.config-files" pull --ff-only
 
 Pulling updates the files the symlinks point to, but does not install new
 packages or reapply macOS preferences. Rerun the software installer for your
-profile to install missing packages, or rerun `mac-setup.sh` to reapply setup.
+profile to install missing packages, or use `mac-setup.sh --config-only` to
+reapply configs and preferences without installing software.
 To switch profiles, move aside the existing `~/.gitconfig-profile` and
 `~/.config-files/raycast/scripts` symlinks before selecting the other profile.
 Switching profiles doesn't uninstall packages from the previous profile.
