@@ -44,8 +44,8 @@ fi
 brew_prefix=$("$brew_bin" --prefix)
 export PATH="$brew_prefix/bin:$brew_prefix/sbin:$PATH"
 
-echo "Installing $profile Brewfile contents..."
-"$brew_bin" bundle --file "$brewfile"
+echo "Installing missing packages from the $profile Brewfile..."
+HOMEBREW_NO_INSTALL_CLEANUP=1 "$brew_bin" bundle install --no-upgrade --file "$brewfile"
 
 nvim_config="$HOME/.config/nvim"
 if [[ ! -e "$nvim_config" && ! -L "$nvim_config" ]]; then
@@ -55,7 +55,4 @@ if [[ ! -e "$nvim_config" && ! -L "$nvim_config" ]]; then
 else
     echo "Keeping existing Neovim config at $nvim_config."
 fi
-
-echo "Cleaning brew cache..."
-"$brew_bin" cleanup --prune=all
 

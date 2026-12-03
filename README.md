@@ -65,9 +65,11 @@ packages. You can run setup directly if you don't need a separate check.
 1. Asks for `work` or `private` and checks platform compatibility, Command Line
    Tools, and config paths. If it opens Apple's tools installer, finish the
    installation and rerun setup.
-2. Finds or installs Homebrew and runs the selected Brewfile for formulae,
-   casks, App Store apps, and VS Code extensions. It installs NvChad if there
-   is no existing Neovim config, then runs `brew cleanup --prune=all`.
+2. Finds or installs Homebrew and installs missing formulae, casks, App Store
+   apps, and VS Code extensions from the selected Brewfile. Setup skips
+   routine upgrades and cache cleanup. Homebrew may still upgrade a dependency
+   needed by a new package. It also installs NvChad if there is no existing
+   Neovim config.
 3. Links the shared Zsh, Powerlevel10k, Vim, VS Code, Git, and Karabiner configs,
    and selects the profile's Git email, signing-key ID, and Raycast commands.
    Existing correct links are kept. If a different file or link is already
@@ -107,7 +109,25 @@ git -C "$HOME/.config-files" pull --ff-only
 
 Pulling updates the files the symlinks point to, but does not install new
 packages or reapply macOS preferences. Rerun the software installer for your
-profile to update packages, or rerun `mac-setup.sh` to reapply setup. To switch
-profiles, move aside the existing `~/.gitconfig-profile` and
+profile to install missing packages, or rerun `mac-setup.sh` to reapply setup.
+To switch profiles, move aside the existing `~/.gitconfig-profile` and
 `~/.config-files/raycast/scripts` symlinks before selecting the other profile.
 Switching profiles doesn't uninstall packages from the previous profile.
+
+### Upgrade packages and clean up separately
+
+To upgrade packages from a profile, use its Brewfile explicitly:
+
+```shell
+brew bundle upgrade --file "$HOME/.config-files/private/Brewfile"
+```
+
+Cleanup is separate and applies to Homebrew globally, not just that profile.
+Preview what would be removed before running it:
+
+```shell
+brew cleanup --dry-run
+brew cleanup
+```
+
+Use `brew cleanup --prune=all` only if you intend to purge the download cache.
