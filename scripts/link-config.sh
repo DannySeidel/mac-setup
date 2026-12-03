@@ -2,13 +2,14 @@
 set -e
 
 check_only=false
-if [[ ${1:-} == --check ]]; then
-    check_only=true
-    shift
-fi
+karabiner_only=false
 case "${1:-}" in
-    work|private) profile=$1 ;;
-    *) echo "Usage: link-config.sh [--check] <work|private>" >&2; exit 1 ;;
+    --check) check_only=true; shift ;;
+    --karabiner-only) karabiner_only=true; shift ;;
+esac
+case "$#:${1:-}" in
+    1:work|1:private) profile=$1 ;;
+    *) echo "Usage: link-config.sh [--check|--karabiner-only] <work|private>" >&2; exit 1 ;;
 esac
 
 check_link() {
@@ -55,6 +56,16 @@ link_config() {
     ln -sh "$source" "$destination"
 }
 
+link_karabiner() {
+    link_config karabiner .config/karabiner
+}
+
+if [[ "$karabiner_only" == true ]]; then
+    echo "Linking Karabiner config..."
+    link_karabiner
+    exit 0
+fi
+
 if [[ "$check_only" == false ]]; then
     echo "Linking config files..."
 fi
@@ -69,7 +80,7 @@ link_config vscode/keybindings.json "Library/Application Support/Code/User/keybi
 link_config git/.gitconfig .gitconfig
 link_config "$profile/git/.gitconfig" .gitconfig-profile
 
-link_config karabiner .config/karabiner
+link_karabiner
 link_config "$profile/raycast/scripts" .config-files/raycast/scripts
 
 exit "$failed"

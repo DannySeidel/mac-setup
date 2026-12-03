@@ -75,7 +75,14 @@ case "$1" in
         test "$HOMEBREW_NO_INSTALL_CLEANUP" = 1
         test -f "$5"
         printf 'bundle:%s\\n' "$5" >> "$FIXTURE_LOG"
-        exit "${BUNDLE_STATUS:-0}" ;;
+        if [[ "$BUNDLE_STATUS" != 0 ]]; then
+            exit "$BUNDLE_STATUS"
+        fi
+        # Model the Karabiner service starting during the core install.
+        if [[ "$5" == */Brewfile && ! -e "$HOME/.config/karabiner" ]]; then
+            mkdir -p "$HOME/.config/karabiner"
+            printf '{}\\n' > "$HOME/.config/karabiner/karabiner.json"
+        fi ;;
     *) exit 99 ;;
 esac
 ''')
@@ -116,6 +123,9 @@ esac
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
         self.assertIn("gpg-reload", calls)
         self.assertIn(f"--app-store {profile}", result.stdout)
+        karabiner = self.home / ".config/karabiner"
+        self.assertTrue(karabiner.is_symlink())
+        self.assertEqual(karabiner.resolve(), self.checkout / "karabiner")
         identity = self.home / ".gitconfig-profile"
         self.assertTrue(identity.is_symlink())
         self.assertEqual(identity.resolve(), self.checkout / profile / "git/.gitconfig")
@@ -170,10 +180,24 @@ esac
                 self.assertEqual(zshrc.read_text(), "keep my shell config\n")
                 self.assertTrue(gitconfig.is_symlink())
 
-    def test_failed_install_does_not_apply_config(self):
+    def test_existing_karabiner_config_is_preserved(self):
+        config = self.home / ".config/karabiner/karabiner.json"
+        config.parent.mkdir(parents=True)
+        config.write_text('{"profiles":[]}\n')
+
+        result, calls = self.run_script("mac-setup.sh", profile="private")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(config.parent), result.stderr)
+        self.assertEqual(calls, [])
+        self.assertFalse(config.parent.is_symlink())
+        self.assertEqual(config.read_text(), '{"profiles":[]}\n')
+
+    def test_failed_install_does_not_apply_remaining_configs(self):
         result, calls = self.run_script("mac-setup.sh", profile="private", bundle_status=42)
         self.assertEqual(result.returncode, 42, result.stderr)
         self.assertEqual(calls, [f"bundle:{self.checkout}/private/Brewfile"])
+        self.assertTrue((self.home / ".config/karabiner").is_symlink())
         self.assertFalse((self.home / ".zshrc").exists())
         self.assertFalse(self.gpg_home.exists())
 

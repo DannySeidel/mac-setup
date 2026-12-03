@@ -102,6 +102,9 @@ if [[ "$check_only" == true ]]; then
     exit 0
 fi
 
+# Karabiner's background service can create its config directory during installation.
+/bin/bash -e "$repo_dir/scripts/link-config.sh" --karabiner-only "$profile"
+
 # Source the installer so later steps inherit the Homebrew PATH.
 source "$repo_dir/scripts/install-software.sh" "$profile"
 /bin/bash -e "$repo_dir/scripts/link-config.sh" "$profile"

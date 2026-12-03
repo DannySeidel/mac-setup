@@ -65,12 +65,14 @@ packages. You can run setup directly if you don't need a separate check.
 1. Asks for `work` or `private` and checks platform compatibility, Command Line
    Tools, and config paths. If it opens Apple's tools installer, finish the
    installation and rerun setup.
-2. Finds or installs Homebrew and installs missing formulae, casks, and VS
-   Code extensions from the selected core Brewfile. Setup skips
+2. Links `~/.config/karabiner` before installing packages so the Karabiner
+   service can't create a competing default directory. Then setup finds or
+   installs Homebrew and installs missing formulae, casks, and VS Code
+   extensions from the selected core Brewfile. Setup skips
    routine upgrades and cache cleanup. Homebrew may still upgrade a dependency
    needed by a new package. It also installs NvChad if there is no existing
    Neovim config.
-3. Links the shared Zsh, Powerlevel10k, Vim, VS Code, Git, and Karabiner configs,
+3. Links the remaining shared Zsh, Powerlevel10k, Vim, VS Code, and Git configs,
    and selects the profile's Git email, signing-key ID, and Raycast commands.
    Existing correct links are kept. If a different file or link is already
    there, setup stops; move the conflict aside before rerunning.
@@ -106,6 +108,11 @@ You don't need to rerun core setup.
 - **Terminal:** Open a new Zsh terminal to pick up Homebrew and the linked shell
   config. It finds Homebrew on `PATH` or in its standard macOS locations and
   loads optional tools such as `rbenv` and `nvm` only if installed.
+- **Karabiner-Elements:** Open its Settings and approve the requested
+  [macOS permissions](https://karabiner-elements.pqrs.org/docs/getting-started/installation/).
+  Setup doesn't grant those permissions. The shared profile uses an ANSI
+  virtual keyboard: tap Caps Lock for Escape, hold it with another key for
+  Control, and press Escape for Caps Lock.
 - **Raycast:** Sign in and enable [Cloud Sync](https://manual.raycast.com/cloud-sync)
   to restore your synced settings. Cloud Sync does not copy local Script Command
   files. In **Settings > Script Commands > Add Script Directory**, add
