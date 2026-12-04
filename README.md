@@ -72,9 +72,9 @@ With the repo already at `~/.config-files`, run:
 
 Choose **Work** or **Private**. Setup checks for conflicting files, links the
 shared configs and the selected Git identity and Raycast scripts, and applies
-Dock and menu bar preferences. It doesn't clone the repo or install anything,
-including Command Line Tools, Homebrew, NvChad, or App Store apps. It configures
-the GPG prompt only if `gpgconf` and `pinentry-mac` are already on `PATH`.
+Dock, menu bar, and keyboard preferences. It doesn't clone the repo or install
+anything, including Command Line Tools, Homebrew, NvChad, or App Store apps.
+It configures the GPG prompt only if `gpgconf` and `pinentry-mac` are already on `PATH`.
 
 ## What setup does
 
@@ -92,9 +92,9 @@ the GPG prompt only if `gpgconf` and `pinentry-mac` are already on `PATH`.
    and selects the profile's Git email, signing-key ID, and Raycast commands.
    Existing correct links are kept. If a different file or link is already
    there, setup stops; move the conflict aside before rerunning.
-4. Applies [Dock](scripts/configure-dock.sh) and
-   [menu bar](scripts/configure-menubar.sh) preferences, then configures GnuPG
-   to use `pinentry-mac` and reloads the agent. It does not import signing keys.
+4. Applies [Dock](scripts/configure-dock.sh), [menu bar](scripts/configure-menubar.sh),
+   and [keyboard](scripts/configure-keyboard.sh) preferences. Then it configures
+   GnuPG to use `pinentry-mac` and reloads the agent. It does not import signing keys.
 5. Reports that App Store apps were deferred and prints the command to install
    them separately.
 
@@ -124,6 +124,14 @@ You don't need to rerun core setup.
 - **Terminal:** Open a new Zsh terminal to pick up Homebrew and the linked shell
   config. It finds Homebrew on `PATH` or in its standard macOS locations and
   loads optional tools such as `rbenv` and `nvm` only if installed.
+- **Accent menu:** In an app that supports it, hold a letter such as `a` or `o`
+  to see its variants instead of repeating the letter. Quit and reopen an
+  already-running app if it hasn't picked up the change.
+- **Keyboard layouts:** Setup selects **U.S. International - PC**, enables
+  **German**, and turns off other keyboard layouts without removing input
+  methods. **Fn/Globe** switches input sources. Setup disables Spotlight's
+  **Command-Space** shortcut without assigning one in Raycast. Log out and
+  back in if macOS hasn't picked up the new key settings.
 - **Karabiner-Elements:** Open its Settings and approve the requested
   [macOS permissions](https://karabiner-elements.pqrs.org/docs/getting-started/installation/).
   Setup doesn't grant those permissions. The shared profile uses an ANSI
