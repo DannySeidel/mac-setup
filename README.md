@@ -142,9 +142,13 @@ You don't need to rerun core setup.
   files. In **Settings > Script Commands > Add Script Directory**, add
   `~/.config-files/raycast/scripts` once. Setup points that path at the selected
   profile. Remove any separately registered profile directory to avoid duplicates.
-- **Git signing:** Import the matching GPG private key from a secure backup
-  before committing. **Save in Keychain** at the passphrase prompt is optional
-  and saves the passphrase, not the key.
+- **Git identity and signing:** Setup links `~/.gitconfig-profile` to the
+  selected Work or Private Git config on each Mac. Its email and signing-key
+  fingerprint are the defaults for all repositories in that macOS user account,
+  regardless of folder. Repository-local overrides still take precedence. Import
+  the matching GPG private key from a secure backup before committing. **Save in
+  Keychain** at the passphrase prompt is optional and saves the passphrase, not
+  the key.
 - **Containers:** Run `colima start` before using Docker. Both profiles install
   Colima and the Docker CLI, not Docker Desktop.
 - **Manual imports:** rcmd Classic settings, [app settings](app-settings/),

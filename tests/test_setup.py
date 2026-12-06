@@ -47,12 +47,15 @@ class SetupTests(unittest.TestCase):
                 shutil.copyfile(REPO / path, self.checkout / path)
         for path in (
             ".vimrc", ".p10k.zsh", ".zshrc", ".hushlogin", "vscode/settings.json",
-            "vscode/keybindings.json", "git/.gitconfig", "work/git/.gitconfig",
-            "private/git/.gitconfig", "karabiner/karabiner.json",
+            "vscode/keybindings.json", "karabiner/karabiner.json",
         ):
             target = self.checkout / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.touch()
+        for path in ("git/.gitconfig", "work/git/.gitconfig", "private/git/.gitconfig"):
+            target = self.checkout / path
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(REPO / path, target)
         subprocess.run(
             ["/usr/bin/git", "init", "-q", str(self.checkout)],
             env=self.env, check=True,
@@ -120,6 +123,37 @@ echo 'osascript:keyboard' >> "$FIXTURE_LOG"''')
         )
         return result, self.log.read_text().splitlines()
 
+    def assert_git_profile(self, profile):
+        def git_config(*args):
+            return subprocess.check_output(
+                ["/usr/bin/git", *args], env=self.env, text=True,
+            ).splitlines()
+
+        for legacy in ("private", "work"):
+            (self.home / f".gitconfig-{legacy}").write_text(
+                "[user]\n\temail = legacy@example.invalid\n\tsigningkey = legacy\n"
+            )
+
+        identity = self.checkout / profile / "git/.gitconfig"
+        repos = [self.checkout]
+        for folder in ("development/private/example", "development/work/example", "other/example"):
+            repo = self.home / folder
+            repo.mkdir(parents=True)
+            subprocess.run(["/usr/bin/git", "init", "-q", str(repo)], env=self.env, check=True)
+            repos.append(repo)
+
+        for repo in repos:
+            with self.subTest(profile=profile, repo=repo):
+                for setting in ("user.email", "user.signingkey"):
+                    expected = git_config("config", "--file", str(identity), "--get", setting)
+                    self.assertEqual(
+                        git_config("-C", str(repo), "config", "--get-all", setting), expected,
+                    )
+                self.assertEqual(
+                    git_config("-C", str(repo), "config", "--bool", "--get", "commit.gpgsign"),
+                    ["true"],
+                )
+
     def assert_profile_setup(self, profile, expected_commands):
         result, calls = self.run_script("mac-setup.sh", profile=profile)
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -139,6 +173,7 @@ echo 'osascript:keyboard' >> "$FIXTURE_LOG"''')
         identity = self.home / ".gitconfig-profile"
         self.assertTrue(identity.is_symlink())
         self.assertEqual(identity.resolve(), self.checkout / profile / "git/.gitconfig")
+        self.assert_git_profile(profile)
         raycast = self.checkout / "raycast/scripts"
         self.assertTrue(raycast.is_symlink())
         self.assertEqual(raycast.resolve(), self.checkout / profile / "raycast/scripts")
