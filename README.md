@@ -5,98 +5,213 @@
 ![Ruby](https://img.shields.io/badge/ruby-%23CC342D.svg?style=for-the-badge&logo=ruby&logoColor=white)
 
 Set up a Mac with shared terminal, editor, and macOS preferences and a separate
-Brewfile, Git identity, and Raycast command set for work or private use.
+Brewfile, Git identity, and Raycast command set for work or private use. Choose a
+profile for each Mac during setup; the checkout itself is the same on both Macs.
 
-| Profile | Core packages | Optional App Store apps | Raycast commands |
-| --- | --- | --- | --- |
-| `work` | [Brewfile](work/Brewfile) | [Brewfile.app-store](work/Brewfile.app-store) | QR code, browser tab URL, and admin shortcuts |
-| `private` | [Brewfile](private/Brewfile) | [Brewfile.app-store](private/Brewfile.app-store) | QR code |
+## Which command do I run?
+
+These commands assume the repo is already at `~/.config-files`. If it isn't,
+start with [Set up a new Mac](#set-up-a-new-mac).
+
+| Task | Command | What it does |
+| --- | --- | --- |
+| Set up a new Mac | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh"` | Installs the selected profile's core software and applies its configs. |
+| Check before setup | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check` | Checks prerequisites and config conflicts without changing anything. |
+| Apply configs only | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only` | Links configs and applies macOS preferences without installing software. |
+| Update a checkout | `git -C "$HOME/.config-files" pull --ff-only` | Updates linked files. Doesn't switch profiles, install packages, or reapply macOS preferences. |
+
+| Profile | Core packages | Optional App Store apps | Git identity | Raycast commands |
+| --- | --- | --- | --- | --- |
+| `work` | [Brewfile](work/Brewfile) | [Brewfile.app-store](work/Brewfile.app-store) | [Work Git config](work/git/.gitconfig) | QR code, browser tab URL, and admin shortcuts |
+| `private` | [Brewfile](private/Brewfile) | [Brewfile.app-store](private/Brewfile.app-store) | [Private Git config](private/git/.gitconfig) | QR code |
 
 ## Set up a new Mac
 
-Keep your Mac admin password handy for Homebrew or app installers. Both
-profiles require an Apple silicon Mac running macOS 14 or later. Use macOS 15
-or later for [official Homebrew support](https://docs.brew.sh/Installation#macos-requirements).
-Mac App Store sign-in is only needed for the optional app installation.
+Both profiles require an Apple silicon Mac running macOS 14 or later. Use macOS
+15 or later for [official Homebrew support](https://docs.brew.sh/Installation#macos-requirements).
+Keep your Mac admin password handy for Homebrew or app installers. Mac App Store
+sign-in is only needed for the optional App Store step.
 
-Install the Apple Command Line Tools if they aren't already installed:
-
-```shell
-xcode-select --install
-```
-
-Wait for the installer to finish, then clone the repo. Use the script in the
-checkout so the bootstrap, config files, and Brewfiles are from the same
-revision.
+If the Apple Command Line Tools aren't installed, run `xcode-select --install`
+and wait for the installer to finish. Then clone the repo:
 
 ```shell
 git clone https://github.com/DannySeidel/mac-setup.git "$HOME/.config-files"
 ```
 
 If you prefer SSH, [add the Mac's public SSH key to GitHub](https://docs.github.com/en/authentication/connecting-to-github-with-ssh/adding-a-new-ssh-key-to-your-github-account)
-first and use `git@github.com:DannySeidel/mac-setup.git` as the clone URL. SSH
-is already included with macOS.
+first and use `git@github.com:DannySeidel/mac-setup.git` as the clone URL.
 
-### Check before installing
-
-Use the Up and Down arrow keys to highlight **Work** or **Private**, then
-press Enter. Without an interactive terminal, pass `work` or `private` on
-standard input. The check verifies the platform, Command Line Tools, and
-checkout, then reports any missing profile files and conflicts with existing
-config paths. It doesn't clone, install anything, or modify files. Fix any
-reported problems before continuing.
+Run the preflight, then run setup if the check passes:
 
 ```shell
 /bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check
-```
-
-The check requires a local checkout. It doesn't check App Store sign-in or
-whether individual packages can be downloaded.
-
-### Run setup
-
-```shell
 /bin/bash "$HOME/.config-files/scripts/mac-setup.sh"
 ```
 
-Choose the same profile. Setup runs the preflight again before installing any
-packages. You can run setup directly if you don't need a separate check.
+Use the Up and Down arrow keys to select **Work** or **Private**, then press
+Enter. Choose the same profile both times. Without an interactive terminal,
+pass `work` or `private` on standard input. Preflight checks your platform,
+Command Line Tools, checkout, profile files, and config paths. It doesn't test
+App Store sign-in or package downloads. Fix reported conflicts before continuing.
+Full setup runs preflight again before installing any packages.
 
-### Apply configs without installing software
+## After setup
 
-With the repo already at `~/.config-files`, run:
+Setup installs the selected core software, links shared and profile configs,
+and applies Dock, menu bar, and keyboard preferences. Finish the steps that need
+input from you:
+
+* [ ] **Open a new Zsh terminal** to load the linked shell config and find Homebrew.
+* [ ] **Verify your Git profile and signing key.** Follow [Verify your Git profile](#verify-your-git-profile).
+  If the matching private key isn't already on the Mac, import it from a secure
+  backup before committing. **Save in Keychain** at the passphrase prompt is
+  optional and saves the passphrase, not the key.
+* [ ] **Grant Karabiner-Elements permissions.** Open its settings and approve the
+  requested [macOS permissions](https://karabiner-elements.pqrs.org/docs/getting-started/installation/).
+* [ ] **Register local Raycast scripts.** In **Settings > Script Commands > Add
+  Script Directory**, add `~/.config-files/raycast/scripts` once. Setup points
+  this path to the selected profile. Remove any separately registered profile
+  directory to avoid duplicates. [Cloud Sync](https://manual.raycast.com/cloud-sync)
+  can restore synced settings, but it doesn't copy local script files.
+* [ ] **Install optional App Store apps.** Sign in with the Apple Account that
+  owns the apps, then follow [Install optional App Store apps](#install-optional-app-store-apps).
+* [ ] **Restore other app settings as needed.** Setup doesn't import rcmd Classic
+  settings, [app settings](app-settings/), or [iTerm settings](iterm/).
+
+### Install optional App Store apps
+
+Run this with your profile (`private` or `work`). It installs `mas` and the apps
+listed in that profile's `Brewfile.app-store` without rerunning core setup.
 
 ```shell
-/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only
+/bin/bash "$HOME/.config-files/scripts/install-software.sh" --app-store private
 ```
 
-Choose **Work** or **Private**. Setup checks for conflicting files, links the
-shared configs and the selected Git identity and Raycast scripts, and applies
-Dock, menu bar, and keyboard preferences. It doesn't clone the repo or install
-anything, including Command Line Tools, Homebrew, NvChad, or App Store apps.
-It configures the GPG prompt only if `gpgconf` and `pinentry-mac` are already on `PATH`.
+If an app fails to download, fix the reported error and rerun the same command.
 
-## What setup does
+## Verify your Git profile
 
-1. Asks for `work` or `private` and checks platform compatibility, Command Line
-   Tools, and config paths. If it opens Apple's tools installer, finish the
-   installation and rerun setup.
-2. Links `~/.config/karabiner` before installing packages so the Karabiner
-   service can't create a competing default directory. Then setup finds or
-   installs Homebrew and installs missing formulae, casks, and VS Code
-   extensions from the selected core Brewfile. Setup skips
-   routine upgrades and cache cleanup. Homebrew may still upgrade a dependency
-   needed by a new package. It also installs NvChad if there is no existing
-   Neovim config.
-3. Links the remaining shared Zsh, Powerlevel10k, Vim, VS Code, and Git configs,
-   and selects the profile's Git email, signing-key ID, and Raycast commands.
-   Existing correct links are kept. If a different file or link is already
-   there, setup stops; move the conflict aside before rerunning.
+The active profile sets the default Git email and GPG signing fingerprint for
+**all repos under the macOS user account**, regardless of folder. Check the
+symlinks, then run the Git commands from inside a repository to see the settings
+that actually apply there:
+
+```shell
+ls -ld "$HOME/.gitconfig" "$HOME/.gitconfig-profile"
+git config --show-scope --show-origin --get user.email
+git config --show-scope --show-origin --get user.signingkey
+git config --show-scope --show-origin --get commit.gpgsign
+```
+
+`~/.gitconfig` should point to `~/.config-files/git/.gitconfig`, and
+`~/.gitconfig-profile` should point to the [Work](work/git/.gitconfig) or
+[Private](private/git/.gitconfig) config in the checkout. The email and fingerprint
+should match that file, and `commit.gpgsign` should be `true`.
+
+| Symptom | What to check |
+| --- | --- |
+| The profile link is missing or points to the wrong profile | Select the intended profile with `--config-only`. If switching profiles, [move aside the old links first](#switch-profiles). |
+| The link is correct but a repo shows the wrong email or key | If the setting has `local` scope, the repo overrides the device default. Review its `.git/config` and remove an outdated override if it isn't intentional. |
+| The fingerprint is correct but GPG reports `No secret key` | Import the matching private key into GnuPG on this Mac from a secure backup. The repo contains fingerprints, not private keys. |
+
+When Git reports the right fingerprint, test signing without making a commit:
+
+```shell
+printf 'Signing test\n' | gpg --local-user "$(git config --get user.signingkey)" --clearsign
+```
+
+## Update an existing Mac
+
+```shell
+git -C "$HOME/.config-files" pull --ff-only
+```
+
+If the right profile is already linked, pulling is enough to pick up changes to
+its Git config. To install newly added packages without reapplying settings,
+rerun `install-software.sh` with your profile. To reapply settings without
+installing software, run `mac-setup.sh --config-only` and choose the same profile.
+It checks for config conflicts and configures the GPG prompt only if `gpgconf`
+and `pinentry-mac` are already on `PATH`.
+
+### Switch profiles
+
+Move aside the existing `~/.gitconfig-profile` and
+`~/.config-files/raycast/scripts` symlinks, then run `--config-only` and select
+the new profile. Setup keeps correct links and refuses to replace conflicting
+files or links. Switching doesn't uninstall packages from the previous profile
+or import the new profile's GPG private key.
+
+### Upgrade packages and clean up separately
+
+Use the Brewfile for the profile you want to upgrade:
+
+```shell
+brew bundle upgrade --file "$HOME/.config-files/private/Brewfile"
+```
+
+Use `Brewfile.app-store` instead to upgrade that profile's App Store apps. Cleanup
+applies globally to Homebrew, not just to one profile. Preview it first:
+
+```shell
+brew cleanup --dry-run
+brew cleanup
+```
+
+Use `brew cleanup --prune=all` only if you intend to purge the download cache.
+
+## Everyday tools and settings
+
+### Convert images with `ft`
+
+From the folder containing the images, preview the conversion and then run it:
+
+```shell
+cd "/path/to/images"
+ft --dry-run png jpg
+ft png jpg
+```
+
+The [`ft` alias](aliases/zsh_aliases) runs the [file conversion helper](automations/change-filetype.sh)
+against files in the current folder, not in subfolders. It converts one source
+extension at a time, accepts extensions with or without a leading dot, keeps
+originals, and skips existing destinations. It continues through failures and
+exits nonzero if any conversion fails. Conversions require ImageMagick (`magick`),
+listed in the [Private Brewfile](private/Brewfile) but not the Work Brewfile.
+Previews don't require ImageMagick.
+
+### Terminal, keyboard, and containers
+
+* **Terminal:** Zsh finds Homebrew on `PATH` or in its standard macOS locations
+  and loads optional tools such as `rbenv` and `nvm` only if installed.
+* **Keyboard:** Setup selects **U.S. International - PC**, enables **German**,
+  and turns off other layouts without removing them. **Fn/Globe** switches input
+  sources. Setup disables Spotlight's **Command-Space** shortcut without
+  assigning one in Raycast. Log out and back in if macOS hasn't picked up the
+  new settings.
+* **Accent menu:** In an app that supports it, hold a letter such as `a` or `o`
+  to see its variants instead of repeating the letter. Quit and reopen apps that
+  haven't picked up the change.
+* **Karabiner:** The shared config uses an ANSI virtual keyboard. Tap Caps Lock
+  for Escape, hold it with another key for Control, and press Escape for Caps Lock.
+* **Containers:** Run `colima start` before using Docker. Both profiles install
+  Colima and the Docker CLI, not Docker Desktop.
+
+## What full setup does
+
+1. Prompts for a profile and checks the platform, Command Line Tools, and config
+   paths. If it opens Apple's tools installer, finish installation and rerun setup.
+2. Links `~/.config/karabiner` before installing packages so the Karabiner service
+   can't create a competing default directory. Finds or installs Homebrew and
+   installs missing formulae, casks, and VS Code extensions from the core Brewfile.
+   Skips routine upgrades and cache cleanup, though Homebrew may upgrade a
+   dependency needed by a new package. Installs NvChad only when no Neovim config exists.
+3. Links the remaining Zsh, Powerlevel10k, Vim, VS Code, and Git configs, along
+   with the selected Git profile and Raycast commands.
 4. Applies [Dock](scripts/configure-dock.sh), [menu bar](scripts/configure-menubar.sh),
-   and [keyboard](scripts/configure-keyboard.sh) preferences. Then it configures
-   GnuPG to use `pinentry-mac` and reloads the agent. It does not import signing keys.
-5. Reports that App Store apps were deferred and prints the command to install
-   them separately.
+   and [keyboard](scripts/configure-keyboard.sh) preferences. Configures GnuPG to
+   use `pinentry-mac` and reloads the agent. Does not import signing keys.
+5. Defers App Store apps and prints the command to install them separately.
 
 Setup stops when a step fails. To rerun just software installation or config
 linking, pass the profile explicitly, for example:
@@ -105,90 +220,6 @@ linking, pass the profile explicitly, for example:
 /bin/bash "$HOME/.config-files/scripts/install-software.sh" private
 /bin/bash "$HOME/.config-files/scripts/link-config.sh" private
 ```
-
-### Install Mac App Store apps
-
-When you're ready, sign into the App Store with the Apple Account that owns
-your apps. Run the command below with your profile (`private` or `work`). It
-only installs `mas` and the apps listed in that profile's `Brewfile.app-store`.
-
-```shell
-/bin/bash "$HOME/.config-files/scripts/install-software.sh" --app-store private
-```
-
-If an app fails to download, fix the reported error and rerun the same command.
-You don't need to rerun core setup.
-
-## After setup
-
-- **Terminal:** Open a new Zsh terminal to pick up Homebrew and the linked shell
-  config. It finds Homebrew on `PATH` or in its standard macOS locations and
-  loads optional tools such as `rbenv` and `nvm` only if installed.
-- **Accent menu:** In an app that supports it, hold a letter such as `a` or `o`
-  to see its variants instead of repeating the letter. Quit and reopen an
-  already-running app if it hasn't picked up the change.
-- **Keyboard layouts:** Setup selects **U.S. International - PC**, enables
-  **German**, and turns off other keyboard layouts without removing input
-  methods. **Fn/Globe** switches input sources. Setup disables Spotlight's
-  **Command-Space** shortcut without assigning one in Raycast. Log out and
-  back in if macOS hasn't picked up the new key settings.
-- **Karabiner-Elements:** Open its Settings and approve the requested
-  [macOS permissions](https://karabiner-elements.pqrs.org/docs/getting-started/installation/).
-  Setup doesn't grant those permissions. The shared profile uses an ANSI
-  virtual keyboard: tap Caps Lock for Escape, hold it with another key for
-  Control, and press Escape for Caps Lock.
-- **Raycast:** Sign in and enable [Cloud Sync](https://manual.raycast.com/cloud-sync)
-  to restore your synced settings. Cloud Sync does not copy local Script Command
-  files. In **Settings > Script Commands > Add Script Directory**, add
-  `~/.config-files/raycast/scripts` once. Setup points that path at the selected
-  profile. Remove any separately registered profile directory to avoid duplicates.
-- **Git identity and signing:** Setup links `~/.gitconfig-profile` to the
-  selected Work or Private Git config on each Mac. Its email and signing-key
-  fingerprint are the defaults for all repositories in that macOS user account,
-  regardless of folder. Repository-local overrides still take precedence. Import
-  the matching GPG private key from a secure backup before committing. **Save in
-  Keychain** at the passphrase prompt is optional and saves the passphrase, not
-  the key.
-- **Containers:** Run `colima start` before using Docker. Both profiles install
-  Colima and the Docker CLI, not Docker Desktop.
-- **Manual imports:** rcmd Classic settings, [app settings](app-settings/),
-  and [iTerm settings](iterm/) are not restored automatically. The
-  [file conversion helper](automations/change-filetype.sh) is available but
-  not run by setup.
-
-## Update an existing Mac
-
-```shell
-git -C "$HOME/.config-files" pull --ff-only
-```
-
-Pulling updates the files the symlinks point to, but does not install new
-packages or reapply macOS preferences. Rerun the software installer for your
-profile to install missing packages, or use `mac-setup.sh --config-only` to
-reapply configs and preferences without installing software.
-To switch profiles, move aside the existing `~/.gitconfig-profile` and
-`~/.config-files/raycast/scripts` symlinks before selecting the other profile.
-Switching profiles doesn't uninstall packages from the previous profile.
-
-### Upgrade packages and clean up separately
-
-To upgrade core packages from a profile, use its Brewfile explicitly:
-
-```shell
-brew bundle upgrade --file "$HOME/.config-files/private/Brewfile"
-```
-
-Use `Brewfile.app-store` instead to upgrade the App Store apps in that profile.
-
-Cleanup is separate and applies to Homebrew globally, not just that profile.
-Preview what would be removed before running it:
-
-```shell
-brew cleanup --dry-run
-brew cleanup
-```
-
-Use `brew cleanup --prune=all` only if you intend to purge the download cache.
 
 ## Test setup changes
 
@@ -199,12 +230,13 @@ python3 tests/test_setup.py -v
 ```
 
 The tests use disposable homes and stub package installs, network calls,
-GnuPG, and GUI commands. They cover both profiles, reruns, preflight conflicts,
-failed installs, App Store retries, terminal startup, and Raycast script links.
+GnuPG, and GUI commands. They cover both profiles, Git identity selection,
+reruns, preflight conflicts, failed installs, App Store retries, terminal startup,
+and Raycast script links.
 
 For a GUI smoke test, use a clean Mac or a disposable Apple silicon macOS VM
-with a desktop session. Run `--check`, then setup. Confirm the Dock and
-fullscreen menu bar settings, register the Raycast script directory and check
-the commands for the selected profile, and verify that GnuPG uses the graphical
-passphrase prompt with a disposable signing key. These checks are not part of
-the automated suite.
+with a desktop session. Run `--check`, then setup. Confirm the Dock and fullscreen
+menu bar settings, register the Raycast script directory and check the commands
+for the selected profile, and verify that GnuPG uses the graphical passphrase
+prompt with a disposable signing key. These checks are not part of the automated
+suite.
