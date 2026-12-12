@@ -1,0 +1,5 @@
+# Optional casks
+cask "google-chrome"
+cask "hammerspoon"
+cask "itsycal"
+cask "proxyman"

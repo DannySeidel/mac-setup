@@ -191,6 +191,22 @@ fi
 
 software_installer="$repo_dir/scripts/install-software.sh"
 printf '\nCore setup complete.\n'
+optional_status=0
+install_optional_bundle() {
+    local label=$1 option=$2 status
+    if /bin/bash "$software_installer" "$option" "$profile"; then
+        return 0
+    else
+        status=$?
+        printf '%s installation failed (exit %d). Continuing setup.\n' "$label" "$status" >&2
+        if (( optional_status == 0 )); then
+            optional_status=$status
+        fi
+    fi
+}
+install_optional_bundle 'Optional Homebrew apps' --optional
+install_optional_bundle 'VS Code extensions' --vscode
+
 if [[ "$skip_app_store" == false ]]; then
     printf 'Open the Mac App Store and sign in with the Apple Account that owns the apps for this profile.\n' >&2
     while :; do
@@ -211,12 +227,17 @@ fi
 if [[ "$skip_app_store" == true ]]; then
     printf 'Mac App Store installation skipped. To install later after signing in:\n  /bin/bash %q --app-store %s\n' \
         "$software_installer" "$profile"
-    exit 0
+    exit "$optional_status"
 fi
 
 printf 'Installing Mac App Store apps for the %s profile...\n' "$profile"
 if /bin/bash "$software_installer" --app-store "$profile"; then
-    printf '\nSetup complete, including Mac App Store apps.\n'
+    if (( optional_status == 0 )); then
+        printf '\nSetup complete, including Mac App Store apps.\n'
+    else
+        printf '\nMac App Store apps installed; some optional installs failed.\n'
+    fi
+    exit "$optional_status"
 else
     status=$?
     printf '\nMac App Store installation failed (exit %d). Core setup is complete.\n' "$status" >&2
