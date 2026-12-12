@@ -15,16 +15,16 @@ start with [Set up a new Mac](#set-up-a-new-mac).
 
 | Task | Command | What it does |
 | --- | --- | --- |
-| Set up a new Mac | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh"` | Installs core software, applies configs, then installs optional apps and extensions. |
+| Set up a new Mac | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh"` | Installs core software, applies configs, then installs optional Homebrew and App Store apps. |
 | Set up without App Store apps | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --skip-app-store` | Runs full setup but leaves out the App Store step. |
 | Check before setup | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check` | Checks prerequisites and config conflicts without changing anything. |
 | Apply configs only | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only` | Links configs and applies macOS preferences without installing software. |
 | Update a checkout | `git -C "$HOME/.config-files" pull --ff-only` | Updates linked files. Doesn't switch profiles, install packages, or reapply macOS preferences. |
 
-| Profile | Core packages | Optional Homebrew bundles | App Store apps | Git identity | Raycast commands |
+| Profile | Core packages | Optional Homebrew apps | App Store apps | Git identity | Raycast commands |
 | --- | --- | --- | --- | --- | --- |
-| `work` | [Brewfile](work/Brewfile) | [Apps](work/Brewfile.optional), [VS Code extensions](work/Brewfile.vscode) | [Brewfile.app-store](work/Brewfile.app-store) | [Work Git config](work/git/.gitconfig) | QR code, browser tab URL, and admin shortcuts |
-| `private` | [Brewfile](private/Brewfile) | [Apps](private/Brewfile.optional), [VS Code extensions](private/Brewfile.vscode) | [Brewfile.app-store](private/Brewfile.app-store) | [Private Git config](private/git/.gitconfig) | QR code |
+| `work` | [Brewfile](work/Brewfile) | [Brewfile.optional](work/Brewfile.optional) | [Brewfile.app-store](work/Brewfile.app-store) | [Work Git config](work/git/.gitconfig) | QR code, browser tab URL, and admin shortcuts |
+| `private` | [Brewfile](private/Brewfile) | [Brewfile.optional](private/Brewfile.optional) | [Brewfile.app-store](private/Brewfile.app-store) | [Private Git config](private/git/.gitconfig) | QR code |
 
 ## Set up a new Mac
 
@@ -83,15 +83,14 @@ input from you:
 * [ ] **Restore other app settings as needed.** Setup doesn't import rcmd Classic
   settings, [app settings](app-settings/), or [iTerm settings](iterm/).
 
-### Retry optional apps or VS Code extensions separately
+### Retry optional Homebrew apps separately
 
-Full setup attempts both bundles after applying configs. A failed download (for
-example, Mactracker in the Private profile) or extension install does not stop
-later steps. To retry just the affected bundle, use your profile (`private` or `work`):
+Full setup installs optional Homebrew apps after applying configs. A failed download
+(for example, Mactracker in the Private profile) does not stop the App Store step.
+To retry only optional Homebrew apps, use your profile (`private` or `work`):
 
 ```shell
 /bin/bash "$HOME/.config-files/scripts/install-software.sh" --optional private
-/bin/bash "$HOME/.config-files/scripts/install-software.sh" --vscode private
 ```
 
 ### Install or retry App Store apps separately
@@ -146,8 +145,8 @@ git -C "$HOME/.config-files" pull --ff-only
 
 If the right profile is already linked, pulling is enough to pick up changes to
 its Git config. To install newly added core packages without reapplying settings,
-rerun `install-software.sh` with your profile. For other bundles, use `--optional`,
-`--vscode`, or `--app-store` before the profile. To reapply settings without
+rerun `install-software.sh` with your profile. For other bundles, use `--optional`
+or `--app-store` before the profile. To reapply settings without
 installing software, run `mac-setup.sh --config-only` and choose the same profile.
 It checks for config conflicts and configures the GPG prompt only if `gpgconf`
 and `pinentry-mac` are already on `PATH`.
@@ -168,9 +167,8 @@ Use the Brewfile for the profile you want to upgrade:
 brew bundle upgrade --file "$HOME/.config-files/private/Brewfile"
 ```
 
-To upgrade a different bundle, use `Brewfile.optional`, `Brewfile.vscode`, or
-`Brewfile.app-store` instead. Cleanup
-applies globally to Homebrew, not just to one profile. Preview it first:
+To upgrade a different bundle, use `Brewfile.optional` or `Brewfile.app-store`
+instead. Cleanup applies globally to Homebrew, not just to one profile. Preview it first:
 
 ```shell
 brew cleanup --dry-run
@@ -221,7 +219,8 @@ Previews don't require ImageMagick.
    paths. If it opens Apple's tools installer, finish installation and rerun setup.
 2. Links `~/.config/karabiner` before installing packages so the Karabiner service
    can't create a competing default directory. Finds or installs Homebrew and
-   installs missing formulae and core casks, including VS Code itself.
+   installs missing formulae and core casks, including VS Code. Setup does not
+   install or remove VS Code extensions.
    Skips routine upgrades and cache cleanup, though Homebrew may upgrade a
    dependency needed by a new package. Installs NvChad only when no Neovim config exists.
 3. Links the remaining Zsh, Powerlevel10k, Vim, VS Code, and Git configs, along
@@ -229,8 +228,8 @@ Previews don't require ImageMagick.
 4. Applies [Dock](scripts/configure-dock.sh), [menu bar](scripts/configure-menubar.sh),
    and [keyboard](scripts/configure-keyboard.sh) preferences. Configures GnuPG to
    use `pinentry-mac` and reloads the agent. Does not import signing keys.
-5. Installs the profile's optional Homebrew apps and VS Code extensions from
-   separate bundles. If one fails, setup reports it and continues to the next step.
+5. Installs the profile's optional Homebrew apps. If this fails, setup reports it
+   and continues to the next step.
 6. Waits for you to confirm App Store sign-in, then installs the selected profile's
    App Store apps. Use `--skip-app-store` for unattended setup. If you skip, close
    input without confirming, or the install fails, setup prints the App Store-only

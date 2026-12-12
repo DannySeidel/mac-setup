@@ -171,9 +171,9 @@ if [[ "$mode" == check ]]; then
     exit 0
 fi
 
-core_phase=0 config_phase=1 gpg_phase=2 apps_phase=3 vscode_phase=4 store_phase=5
-phase_labels=('Core software' 'Configs and macOS preferences' 'GnuPG' 'Optional Homebrew apps' 'VS Code extensions' 'Mac App Store apps')
-phase_states=('not run' 'not run' 'not run' 'not run' 'not run' 'not run')
+core_phase=0 config_phase=1 gpg_phase=2 apps_phase=3 store_phase=4
+phase_labels=('Core software' 'Configs and macOS preferences' 'GnuPG' 'Optional Homebrew apps' 'Mac App Store apps')
+phase_states=('not run' 'not run' 'not run' 'not run' 'not run')
 phase_retries=()
 active_phase=-1
 setup_script="$repo_dir/scripts/mac-setup.sh"
@@ -205,7 +205,7 @@ if [[ "$mode" == full ]]; then
     source "$software_installer" "$profile"
     phase_states[core_phase]=complete
 else
-    for phase in "$core_phase" "$apps_phase" "$vscode_phase" "$store_phase"; do
+    for phase in "$core_phase" "$apps_phase" "$store_phase"; do
         phase_states[phase]='skipped (--config-only)'
     done
 fi
@@ -258,7 +258,6 @@ install_optional_bundle() {
     fi
 }
 install_optional_bundle "$apps_phase" --optional
-install_optional_bundle "$vscode_phase" --vscode
 
 if [[ "$skip_app_store" == false ]]; then
     printf 'Open the Mac App Store and sign in with the Apple Account that owns the apps for this profile.\n' >&2

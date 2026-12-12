@@ -42,7 +42,7 @@ class SetupTests(unittest.TestCase):
         ):
             shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
         for profile in ("work", "private"):
-            for name in ("Brewfile", "Brewfile.optional", "Brewfile.vscode", "Brewfile.app-store"):
+            for name in ("Brewfile", "Brewfile.optional", "Brewfile.app-store"):
                 path = Path(profile) / name
                 shutil.copyfile(REPO / path, self.checkout / path)
         for path in (
@@ -85,7 +85,6 @@ case "$1" in
         case "$5" in
             */Brewfile) status=$BUNDLE_STATUS ;;
             */Brewfile.optional) status=$OPTIONAL_STATUS ;;
-            */Brewfile.vscode) status=$VSCODE_STATUS ;;
             */Brewfile.app-store) status=$APP_STORE_STATUS ;;
             *) exit 99 ;;
         esac
@@ -128,7 +127,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
 
     def run_script(
         self, script, *args, profile="", bundle_status=0, optional_status=0,
-        vscode_status=0, app_store_status=0, app_store_reply="",
+        app_store_status=0, app_store_reply="",
     ):
         self.log.write_text("")
         result = subprocess.run(
@@ -138,7 +137,6 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
                 **self.env,
                 "BUNDLE_STATUS": str(bundle_status),
                 "OPTIONAL_STATUS": str(optional_status),
-                "VSCODE_STATUS": str(vscode_status),
                 "APP_STORE_STATUS": str(app_store_status),
             },
             capture_output=True, text=True, timeout=30,
@@ -181,11 +179,10 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertEqual(result.returncode, 0, result.stderr)
         core_bundle = f"bundle:{self.checkout}/{profile}/Brewfile"
         optional_bundle = f"{core_bundle}.optional"
-        vscode_bundle = f"{core_bundle}.vscode"
         app_store_bundle = f"{core_bundle}.app-store"
         self.assertEqual(
             [call for call in calls if call.startswith("bundle:")],
-            [core_bundle, optional_bundle, vscode_bundle, app_store_bundle],
+            [core_bundle, optional_bundle, app_store_bundle],
         )
         self.assertIn("nvchad", calls)
         self.assertIn("killall:Dock", calls)
@@ -199,7 +196,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn(f"Setup summary ({profile})", result.stdout)
         for phase in (
             "Core software", "Configs and macOS preferences", "GnuPG",
-            "Optional Homebrew apps", "VS Code extensions", "Mac App Store apps",
+            "Optional Homebrew apps", "Mac App Store apps",
         ):
             self.assertIn(f"{phase}: complete", result.stdout)
         self.assertNotIn("Retry:", result.stdout)
@@ -226,7 +223,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             [call for call in calls if call.startswith("bundle:")],
-            [core_bundle, optional_bundle, vscode_bundle, app_store_bundle],
+            [core_bundle, optional_bundle, app_store_bundle],
         )
         self.assertNotIn("nvchad", calls)
         self.assertEqual(nvim_config.read_text(), "-- keep local config\n")
@@ -411,7 +408,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(
             [call for call in calls if call.startswith("bundle:")],
-            [f"bundle:{self.checkout}/work/Brewfile{suffix}" for suffix in ("", ".optional", ".vscode")],
+            [f"bundle:{self.checkout}/work/Brewfile{suffix}" for suffix in ("", ".optional")],
         )
         self.assertNotIn("type yes", result.stderr)
         self.assertIn("Mac App Store apps: skipped (sign in before retrying)", result.stdout)
@@ -429,7 +426,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
                 self.assertIn("--app-store private", result.stdout)
                 self.assertEqual(
                     [call for call in calls if call.startswith("bundle:")],
-                    [f"bundle:{self.checkout}/private/Brewfile{suffix}" for suffix in ("", ".optional", ".vscode")],
+                    [f"bundle:{self.checkout}/private/Brewfile{suffix}" for suffix in ("", ".optional")],
                 )
                 self.assertIn("gpg-reload", calls)
 
@@ -446,27 +443,22 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn("gpg-reload", calls)
         self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
 
-    def test_optional_failures_do_not_stop_later_phases(self):
-        for optional_status, vscode_status in ((41, 0), (0, 42)):
-            with self.subTest(optional_status=optional_status, vscode_status=vscode_status):
-                result, calls = self.run_script(
-                    "mac-setup.sh", profile="private", app_store_reply="yes\n",
-                    optional_status=optional_status, vscode_status=vscode_status,
-                )
-                self.assertEqual(result.returncode, optional_status or vscode_status, result.stderr)
-                failed_phase = "Optional Homebrew apps" if optional_status else "VS Code extensions"
-                self.assertIn(f"{failed_phase} installation failed", result.stderr)
-                self.assertIn("Continuing setup", result.stderr)
-                self.assertIn(f"{failed_phase}: failed (exit {optional_status or vscode_status})", result.stdout)
-                self.assertIn("GnuPG: complete", result.stdout)
-                self.assertIn("Mac App Store apps: complete", result.stdout)
-                retry_flag = "--optional" if optional_status else "--vscode"
-                self.assertIn(f"/scripts/install-software.sh {retry_flag} private", result.stdout)
-                self.assertEqual(
-                    calls[calls.index("gpg-reload") + 1:],
-                    [f"bundle:{self.checkout}/private/Brewfile.{name}" for name in ("optional", "vscode", "app-store")],
-                )
-                self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
+    def test_optional_app_failure_does_not_stop_app_store_install(self):
+        result, calls = self.run_script(
+            "mac-setup.sh", profile="private", app_store_reply="yes\n", optional_status=41,
+        )
+        self.assertEqual(result.returncode, 41, result.stderr)
+        self.assertIn("Optional Homebrew apps installation failed", result.stderr)
+        self.assertIn("Continuing setup", result.stderr)
+        self.assertIn("Optional Homebrew apps: failed (exit 41)", result.stdout)
+        self.assertIn("GnuPG: complete", result.stdout)
+        self.assertIn("Mac App Store apps: complete", result.stdout)
+        self.assertIn("/scripts/install-software.sh --optional private", result.stdout)
+        self.assertEqual(
+            calls[calls.index("gpg-reload") + 1:],
+            [f"bundle:{self.checkout}/private/Brewfile.{name}" for name in ("optional", "app-store")],
+        )
+        self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
 
     def test_missing_optional_manifest_does_not_block_core_setup(self):
         (self.checkout / "work/Brewfile.optional").unlink()
@@ -475,18 +467,26 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn("Missing or unreadable Brewfile", result.stderr)
         self.assertIn("work/Brewfile.optional", result.stderr)
         self.assertIn("gpg-reload", calls)
-        self.assertEqual(calls[-1], f"bundle:{self.checkout}/work/Brewfile.vscode")
+        self.assertEqual(calls[-1], "gpg-reload")
+        self.assertIn("Optional Homebrew apps: failed (exit 1)", result.stdout)
+        self.assertIn("/scripts/install-software.sh --optional work", result.stdout)
 
     def test_optional_retry_installs_only_its_bundle(self):
         core = self.checkout / "private/Brewfile"
         optional = self.checkout / "private/Brewfile.optional"
         self.assertNotIn('cask "mactracker"', core.read_text())
         self.assertIn('cask "mactracker"', optional.read_text())
-        for flag, manifest in (("--optional", "Brewfile.optional"), ("--vscode", "Brewfile.vscode")):
-            with self.subTest(flag=flag):
-                result, calls = self.run_script("install-software.sh", flag, "private")
-                self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(calls, [f"bundle:{self.checkout}/private/{manifest}"])
+        result, calls = self.run_script("install-software.sh", "--optional", "private")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [f"bundle:{optional}"])
+
+    def test_brewfiles_install_vs_code_without_extensions(self):
+        for profile in ("work", "private"):
+            with self.subTest(profile=profile):
+                profile_dir = REPO / profile
+                self.assertIn('cask "visual-studio-code"', (profile_dir / "Brewfile").read_text())
+                for brewfile in profile_dir.glob("Brewfile*"):
+                    self.assertNotRegex(brewfile.read_text(), r"(?m)^\s*vscode\b", str(brewfile))
 
     def test_app_store_retry_does_not_run_core_setup(self):
         for profile in ("work", "private"):

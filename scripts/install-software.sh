@@ -4,12 +4,11 @@ set -e
 manifest=Brewfile
 case "${1:-}" in
     --optional) manifest=Brewfile.optional; shift ;;
-    --vscode) manifest=Brewfile.vscode; shift ;;
     --app-store) manifest=Brewfile.app-store; shift ;;
 esac
 case "$#:${1:-}" in
     1:work|1:private) profile=$1 ;;
-    *) echo "Usage: install-software.sh [--optional|--vscode|--app-store] <work|private>" >&2; exit 1 ;;
+    *) echo "Usage: install-software.sh [--optional|--app-store] <work|private>" >&2; exit 1 ;;
 esac
 
 find_brew() {
