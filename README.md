@@ -83,6 +83,15 @@ input from you:
 * [ ] **Restore other app settings as needed.** Setup doesn't import rcmd Classic
   settings, [app settings](app-settings/), or [iTerm settings](iterm/).
 
+### Install Mactracker separately
+
+Mactracker is optional for the Private profile. To install or retry it without
+rerunning setup:
+
+```shell
+/bin/bash "$HOME/.config-files/scripts/install-software.sh" --optional private
+```
+
 ### Install or retry App Store apps separately
 
 Full setup attempts this step after you confirm App Store sign-in. If it was

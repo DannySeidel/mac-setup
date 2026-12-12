@@ -2,13 +2,13 @@
 set -e
 
 manifest=Brewfile
-if [[ ${1:-} == --app-store ]]; then
-    manifest=Brewfile.app-store
-    shift
-fi
+case "${1:-}" in
+    --optional) manifest=Brewfile.optional; shift ;;
+    --app-store) manifest=Brewfile.app-store; shift ;;
+esac
 case "$#:${1:-}" in
     1:work|1:private) profile=$1 ;;
-    *) echo "Usage: install-software.sh [--app-store] <work|private>" >&2; exit 1 ;;
+    *) echo "Usage: install-software.sh [--optional|--app-store] <work|private>" >&2; exit 1 ;;
 esac
 
 find_brew() {

@@ -42,9 +42,10 @@ class SetupTests(unittest.TestCase):
         ):
             shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
         for profile in ("work", "private"):
-            for name in ("Brewfile", "Brewfile.app-store"):
+            for name in ("Brewfile", "Brewfile.app-store", "Brewfile.optional"):
                 path = Path(profile) / name
-                shutil.copyfile(REPO / path, self.checkout / path)
+                if name != "Brewfile.optional" or (REPO / path).exists():
+                    shutil.copyfile(REPO / path, self.checkout / path)
         for path in (
             ".vimrc", ".p10k.zsh", ".zshrc", ".hushlogin", "vscode/settings.json",
             "vscode/keybindings.json", "karabiner/karabiner.json",
@@ -409,6 +410,15 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertEqual(calls[-1], f"bundle:{self.checkout}/private/Brewfile.app-store")
         self.assertIn("gpg-reload", calls)
         self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
+
+    def test_optional_retry_installs_only_its_bundle(self):
+        core = self.checkout / "private/Brewfile"
+        optional = self.checkout / "private/Brewfile.optional"
+        self.assertNotIn('cask "mactracker"', core.read_text())
+        self.assertIn('cask "mactracker"', optional.read_text())
+        result, calls = self.run_script("install-software.sh", "--optional", "private")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [f"bundle:{optional}"])
 
     def test_app_store_retry_does_not_run_core_setup(self):
         for profile in ("work", "private"):
