@@ -29,6 +29,7 @@ class SetupTests(unittest.TestCase):
         self.bin.mkdir(parents=True)
         self.gpg_home = self.home / "GnuPG"
         self.finder_prefs = root / "fixture Finder.plist"
+        self.dock_prefs = root / "fixture Dock.plist"
         self.env = {
             "HOME": str(self.home),
             "GNUPGHOME": str(self.gpg_home),
@@ -37,6 +38,7 @@ class SetupTests(unittest.TestCase):
             "FIXTURE_LOG": str(self.log),
             "FIXTURE_PREFIX": str(tools),
             "FIXTURE_FINDER_PREFS": str(self.finder_prefs),
+            "FIXTURE_DOCK_PREFS": str(self.dock_prefs),
         }
 
         for path in (
@@ -45,9 +47,11 @@ class SetupTests(unittest.TestCase):
         ):
             shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
         for profile in ("work", "private"):
-            for name in ("Brewfile", "Brewfile.optional", "Brewfile.app-store"):
+            for name in ("Brewfile", "Brewfile.optional", "Brewfile.app-store", "dock-apps.txt"):
                 path = Path(profile) / name
                 shutil.copyfile(REPO / path, self.checkout / path)
+            (self.checkout / profile / "dock-apps.txt").write_text(f"~/Apps/{profile}.app\n")
+            (self.home / "Apps" / f"{profile}.app").mkdir(parents=True)
         for path in (
             ".vimrc", ".p10k.zsh", ".zshrc", ".hushlogin", "vscode/settings.json",
             "vscode/keybindings.json", "karabiner/karabiner.json",
@@ -114,6 +118,10 @@ esac
 if [[ "$2" == com.apple.finder ]]; then
     exec /usr/bin/defaults "$1" "${FIXTURE_FINDER_PREFS%.plist}" "${@:3}"
 fi
+if [[ "$2" == com.apple.dock ]]; then
+    printf 'defaults:dock:%s:%s\\n' "$1" "$3" >> "$FIXTURE_LOG"
+    exec /usr/bin/defaults "$1" "${FIXTURE_DOCK_PREFS%.plist}" "${@:3}"
+fi
 printf 'defaults:%s\\n' "$*" >> "$FIXTURE_LOG"
 ''')
         self.stub("killall", 'printf \'killall:%s\\n\' "$*" >> "$FIXTURE_LOG"')
@@ -128,7 +136,7 @@ fi
 echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.stub("pgrep", '''
 case "$*" in
-    "-U $UID -x Finder"|"-U $UID -x ControlCenter") exit 0 ;;
+    "-U $UID -x Finder"|"-U $UID -x ControlCenter"|"-U $UID -x Dock") exit 0 ;;
     *) exit 1 ;;
 esac
 ''')
@@ -216,6 +224,8 @@ esac
             [core_bundle, optional_bundle, app_store_bundle],
         )
         self.assertIn("nvchad", calls)
+        self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps" / f"{profile}.app")])
+        self.assertGreater(calls.index("defaults:dock:write:persistent-apps"), calls.index(app_store_bundle))
         self.assert_menu_bar_clock(calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
@@ -228,7 +238,7 @@ esac
         self.assertIn("Open the Mac App Store and sign in", result.stderr)
         phases = (
             "Core software", "Configs and macOS preferences", "GnuPG",
-            "Optional Homebrew apps", "Mac App Store apps",
+            "Optional Homebrew apps", "Mac App Store apps", "Dock",
         )
         announcements = [line for line in result.stdout.splitlines() if line.startswith("==> ")]
         self.assertEqual(announcements, [
@@ -294,6 +304,7 @@ esac
         self.assertIn("Mac App Store apps: skipped (--config-only)", result.stdout)
         self.assertNotIn("Retry:", result.stdout)
         self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
+        self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps/private.app")])
         self.assert_menu_bar_clock(calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
@@ -373,12 +384,50 @@ esac
             "StandardViewSettings": {"IconViewSettings": {"arrangeBy": "grid"}},
         })
 
+    def pinned_dock_apps(self):
+        prefs = plistlib.loads(self.dock_prefs.read_bytes())
+        return [tile["tile-data"]["file-data"]["_CFURLString"] for tile in prefs["persistent-apps"]]
+
+    def test_dock_applies_order_and_preserves_stacks(self):
+        stacks = [{"tile-type": "directory-tile", "tile-data": {"file-label": "Downloads"}}]
+        self.dock_prefs.write_bytes(plistlib.dumps({"persistent-others": stacks, "show-recents": True}))
+        second = self.home / "Apps/One & Two.app"
+        second.mkdir()
+        (self.checkout / "private/dock-apps.txt").write_text(
+            f"# My apps\n{second}\n~/Apps/Not installed.app\n~/Apps/private.app"
+        )
+        for _ in range(2):
+            result, calls = self.run_script("configure-dock.sh", "private")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("Skipping Dock app not installed", result.stderr)
+            self.assertEqual(self.pinned_dock_apps(), [str(second), str(self.home / "Apps/private.app")])
+            self.assertEqual(calls.count("defaults:dock:write:persistent-apps"), 1)
+            self.assertEqual(calls[-1], "killall:Dock")
+            prefs = plistlib.loads(self.dock_prefs.read_bytes())
+            self.assertEqual(prefs["persistent-others"], stacks)
+            self.assertIs(prefs["show-recents"], True)
+
+    def test_dock_keeps_pins_when_no_configured_apps_are_installed(self):
+        (self.checkout / "private/dock-apps.txt").write_text("~/Apps/Missing.app\n")
+        result, calls = self.run_script("configure-dock.sh", "private")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("keeping existing pins", result.stderr)
+        self.assertNotIn("defaults:dock:write:persistent-apps", calls)
+
+    def test_invalid_dock_list_stops_preflight(self):
+        (self.checkout / "private/dock-apps.txt").write_text("Applications/Not absolute.app\n")
+        result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Expected an absolute or ~/ app bundle path", result.stderr)
+        self.assertEqual(calls, [])
+
     def test_preflight_is_read_only(self):
         before = {path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}
         result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Preflight passed", result.stdout)
         self.assertFalse(self.finder_prefs.exists())
+        self.assertFalse(self.dock_prefs.exists())
         self.assertNotIn("Setup summary", result.stdout)
         self.assertEqual(calls, [])
         self.assertEqual({path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}, before)
@@ -523,7 +572,10 @@ esac
         self.assertIn("Mac App Store apps: failed (exit 42)", result.stdout)
         self.assertIn("/scripts/install-software.sh --app-store private", result.stdout)
         self.assertIn("Configs and macOS preferences: complete", result.stdout)
-        self.assertEqual(calls[-1], f"bundle:{self.checkout}/private/Brewfile.app-store")
+        self.assertLess(
+            calls.index(f"bundle:{self.checkout}/private/Brewfile.app-store"),
+            calls.index("defaults:dock:write:persistent-apps"),
+        )
         self.assertIn("gpg-reload", calls)
         self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
 
@@ -539,7 +591,7 @@ esac
         self.assertIn("Mac App Store apps: complete", result.stdout)
         self.assertIn("/scripts/install-software.sh --optional private", result.stdout)
         self.assertEqual(
-            calls[calls.index("gpg-reload") + 1:],
+            [call for call in calls[calls.index("gpg-reload") + 1:] if call.startswith("bundle:")],
             [f"bundle:{self.checkout}/private/Brewfile.{name}" for name in ("optional", "app-store")],
         )
         self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
@@ -551,7 +603,7 @@ esac
         self.assertIn("Missing or unreadable Brewfile", result.stderr)
         self.assertIn("work/Brewfile.optional", result.stderr)
         self.assertIn("gpg-reload", calls)
-        self.assertEqual(calls[-1], "gpg-reload")
+        self.assertLess(calls.index("gpg-reload"), calls.index("defaults:dock:write:persistent-apps"))
         self.assertIn("Optional Homebrew apps: failed (exit 1)", result.stdout)
         self.assertIn("/scripts/install-software.sh --optional work", result.stdout)
 

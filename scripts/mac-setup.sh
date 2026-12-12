@@ -132,8 +132,8 @@ else
 fi
 
 failed=0
-setup_scripts=(configure-dock configure-menubar configure-keyboard configure-finder)
-required_scripts=(link-config "${setup_scripts[@]}" configure-gpg)
+setup_scripts=(configure-menubar configure-keyboard configure-finder)
+required_scripts=(link-config "${setup_scripts[@]}" configure-gpg configure-dock)
 if [[ "$mode" != config-only ]]; then
     required_scripts+=(install-software)
     manifests=(Brewfile)
@@ -162,6 +162,9 @@ fi
 if [[ -f "$repo_dir/scripts/configure-gpg.sh" && -r "$repo_dir/scripts/configure-gpg.sh" ]]; then
     /bin/bash "$repo_dir/scripts/configure-gpg.sh" --check "${gpg_options[@]}" || failed=1
 fi
+if [[ -f "$repo_dir/scripts/configure-dock.sh" && -r "$repo_dir/scripts/configure-dock.sh" ]]; then
+    /bin/bash "$repo_dir/scripts/configure-dock.sh" --check "$profile" || failed=1
+fi
 if (( failed )); then
     echo "Preflight found problems. No packages or configs were changed." >&2
     exit 1
@@ -171,9 +174,9 @@ if [[ "$mode" == check ]]; then
     exit 0
 fi
 
-core_phase=0 config_phase=1 gpg_phase=2 apps_phase=3 store_phase=4
-phase_labels=('Core software' 'Configs and macOS preferences' 'GnuPG' 'Optional Homebrew apps' 'Mac App Store apps')
-phase_states=('not run' 'not run' 'not run' 'not run' 'not run')
+core_phase=0 config_phase=1 gpg_phase=2 apps_phase=3 store_phase=4 dock_phase=5
+phase_labels=('Core software' 'Configs and macOS preferences' 'GnuPG' 'Optional Homebrew apps' 'Mac App Store apps' 'Dock')
+phase_states=('not run' 'not run' 'not run' 'not run' 'not run' 'not run')
 phase_retries=()
 active_phase=-1
 setup_script="$repo_dir/scripts/mac-setup.sh"
@@ -233,7 +236,23 @@ else
 fi
 active_phase=-1
 
+apply_dock() {
+    local status retry
+    announce_phase "$dock_phase"
+    if /bin/bash "$repo_dir/scripts/configure-dock.sh" "$profile"; then
+        phase_states[dock_phase]=complete
+        return 0
+    else
+        status=$?
+        phase_states[dock_phase]="failed (exit $status)"
+        printf -v retry '/bin/bash %q %s' "$repo_dir/scripts/configure-dock.sh" "$profile"
+        phase_retries[dock_phase]=$retry
+        return "$status"
+    fi
+}
+
 if [[ "$mode" == config-only ]]; then
+    apply_dock
     exit 0
 fi
 
@@ -290,4 +309,10 @@ if [[ "$skip_app_store" == true ]]; then
 else
     install_optional_bundle "$store_phase" --app-store
 fi
-exit "$optional_status"
+if apply_dock; then
+    exit "$optional_status"
+else
+    dock_status=$?
+    (( optional_status == 0 )) || exit "$optional_status"
+    exit "$dock_status"
+fi

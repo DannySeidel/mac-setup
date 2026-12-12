@@ -20,6 +20,7 @@ start with [Set up a new Mac](#set-up-a-new-mac).
 | Check before setup | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check` | Checks prerequisites and config conflicts without changing anything. |
 | Apply configs only | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only` | Links configs and applies macOS preferences without installing software. |
 | Apply Finder defaults only | `/bin/bash "$HOME/.config-files/scripts/configure-finder.sh"` | Shows the path and status bars, hides sidebar tags, and defaults Icon View to Snap to Grid. |
+| Apply the Dock layout only | `/bin/bash "$HOME/.config-files/scripts/configure-dock.sh" private` | Applies Dock preferences and pinned apps. Use `work` for the Work layout. |
 | Update a checkout | `git -C "$HOME/.config-files" pull --ff-only` | Updates linked files. Doesn't switch profiles, install packages, or reapply macOS preferences. |
 
 | Profile | Core packages | Optional Homebrew apps | App Store apps | Git identity | Raycast commands |
@@ -226,7 +227,7 @@ Previews don't require ImageMagick.
    dependency needed by a new package. Installs NvChad only when no Neovim config exists.
 3. Links the remaining Zsh, Powerlevel10k, Vim, VS Code, and Git configs, along
    with the selected Git profile and Raycast commands.
-4. Applies [Dock](scripts/configure-dock.sh), [menu bar](scripts/configure-menubar.sh),
+4. Applies [menu bar](scripts/configure-menubar.sh),
    [keyboard](scripts/configure-keyboard.sh), and [Finder](scripts/configure-finder.sh)
    preferences. The built-in menu bar clock is set to 24-hour time with seconds
    (for example, `18:42:07`), without the date, weekday, or AM/PM. Setup leaves
@@ -244,6 +245,8 @@ Previews don't require ImageMagick.
    input without confirming, or the install fails, setup prints the App Store-only
    retry command. A failed install returns a nonzero status; the completed core
    setup stays in place.
+7. Applies Dock preferences and the profile's pinned apps after the install
+   attempts. `--config-only` applies the layout using apps already installed.
 
 Required setup steps stop on failure. Optional install failures leave core setup
 in place and result in a nonzero exit status after the remaining steps run.
@@ -263,6 +266,21 @@ To rerun just core software installation or config linking, pass the profile exp
 /bin/bash "$HOME/.config-files/scripts/install-software.sh" private
 /bin/bash "$HOME/.config-files/scripts/link-config.sh" private
 ```
+
+## Customize the Dock layout
+
+Edit [`private/dock-apps.txt`](private/dock-apps.txt) or
+[`work/dock-apps.txt`](work/dock-apps.txt). List one `.app` bundle path per line,
+in left-to-right order after Finder. Paths can be absolute or start with `~/`;
+spaces don't need quoting. The Private list starts with the existing Private Mac
+pins; the Work list is a starter layout.
+
+Setup replaces the pinned app section, but leaves folders, stacks, recent-app
+settings, and installed apps alone. Running apps can still appear separately.
+Missing apps are logged and skipped; if none of the listed apps are installed,
+existing pins are kept. A list containing only comments or blank lines explicitly
+clears the pinned app section. After installing a skipped app, use the Dock-only
+command above to apply the list again.
 
 ## Test setup changes
 

@@ -1,0 +1,11 @@
+# Left to right, after Finder. One app bundle path per line.
+/Applications/Ardia.app
+/Applications/Notion.app
+/System/Applications/Music.app
+/Applications/WhatsApp.app
+/System/Applications/Mail.app
+/System/Applications/Calendar.app
+/Applications/Bitwarden.app
+/Applications/Adobe Lightroom Classic/Adobe Lightroom Classic.app
+/Applications/Warp.app
+/System/Applications/System Settings.app

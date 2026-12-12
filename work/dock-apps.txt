@@ -1,0 +1,8 @@
+# Left to right, after Finder. One app bundle path per line.
+# Starter layout based on the apps in the Work profile and macOS.
+/Applications/Google Chrome.app
+/System/Applications/Mail.app
+/System/Applications/Calendar.app
+/Applications/Visual Studio Code.app
+/Applications/Warp.app
+/System/Applications/System Settings.app
