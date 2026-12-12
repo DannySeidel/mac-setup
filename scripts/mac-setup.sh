@@ -132,7 +132,7 @@ fi
 
 echo "Checking setup prerequisites and config paths..."
 failed=0
-setup_scripts=(configure-dock configure-menubar configure-keyboard)
+setup_scripts=(configure-dock configure-menubar configure-keyboard configure-finder)
 required_scripts=(link-config "${setup_scripts[@]}" configure-gpg)
 if [[ "$mode" != config-only ]]; then
     required_scripts+=(install-software)

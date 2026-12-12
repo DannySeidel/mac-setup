@@ -1,4 +1,5 @@
 import os
+import plistlib
 import pty
 import select
 import shutil
@@ -27,6 +28,7 @@ class SetupTests(unittest.TestCase):
         self.bin = tools / "bin"
         self.bin.mkdir(parents=True)
         self.gpg_home = self.home / "GnuPG"
+        self.finder_prefs = root / "fixture Finder.plist"
         self.env = {
             "HOME": str(self.home),
             "GNUPGHOME": str(self.gpg_home),
@@ -34,6 +36,7 @@ class SetupTests(unittest.TestCase):
             "GIT_CONFIG_NOSYSTEM": "1",
             "FIXTURE_LOG": str(self.log),
             "FIXTURE_PREFIX": str(tools),
+            "FIXTURE_FINDER_PREFS": str(self.finder_prefs),
         }
 
         for path in (
@@ -107,8 +110,13 @@ case "$*" in
 esac
 ''')
         self.stub("pinentry-mac", "exit 99")
-        for name in ("defaults", "killall"):
-            self.stub(name, f'printf \'{name}:%s\\n\' "$*" >> "$FIXTURE_LOG"')
+        self.stub("defaults", '''
+if [[ "$2" == com.apple.finder ]]; then
+    exec /usr/bin/defaults "$1" "${FIXTURE_FINDER_PREFS%.plist}" "${@:3}"
+fi
+printf 'defaults:%s\\n' "$*" >> "$FIXTURE_LOG"
+''')
+        self.stub("killall", 'printf \'killall:%s\\n\' "$*" >> "$FIXTURE_LOG"')
         self.stub("osascript", '''test "$*" = '-l JavaScript'
 script=$(cat)
 [[ "$script" == *com.apple.symbolichotkeys* ]]
@@ -118,7 +126,7 @@ if [[ "$script" == *TISEnableInputSource* || "$script" == *TISSelectInputSource*
     exit 99
 fi
 echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
-        self.stub("pgrep", 'exit 1')  # TV is not running.
+        self.stub("pgrep", 'test "$*" = "-U $UID -x Finder"')  # Finder is running; TV is not.
 
     def stub(self, name, body):
         executable = self.bin / name
@@ -186,6 +194,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         )
         self.assertIn("nvchad", calls)
         self.assertIn("killall:Dock", calls)
+        self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
         self.assertIn("defaults:write NSGlobalDomain ApplePressAndHoldEnabled -bool true", calls)
         self.assertIn("osascript:spotlight", calls)
@@ -256,6 +265,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertNotIn("Retry:", result.stdout)
         self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
         self.assertIn("killall:Dock", calls)
+        self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
         self.assertIn("defaults:write NSGlobalDomain ApplePressAndHoldEnabled -bool true", calls)
         self.assertIn("osascript:spotlight", calls)
@@ -290,11 +300,48 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
             self.checkout / "work/raycast/scripts",
         )
 
+    def test_finder_defaults_merge_without_resetting_folder_views(self):
+        folder_state = self.home / ".DS_Store"
+        folder_state.write_bytes(b"existing folder view")
+        original = {
+            "ShowPathbar": False,
+            "ShowStatusBar": False,
+            "ShowRecentTags": True,
+            "FXPreferredViewStyle": "Nlsv",
+            "StandardViewSettings": {
+                "IconViewSettings": {"arrangeBy": "name", "iconSize": 64},
+                "ListViewSettings": {"sortColumn": "name"},
+            },
+        }
+        self.finder_prefs.write_bytes(plistlib.dumps(original))
+        original.update(ShowPathbar=True, ShowStatusBar=True, ShowRecentTags=False)
+        original["StandardViewSettings"]["IconViewSettings"]["arrangeBy"] = "grid"
+
+        for _ in range(2):
+            result, calls = self.run_script("configure-finder.sh")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(calls, ["killall:Finder"])
+            self.assertEqual(plistlib.loads(self.finder_prefs.read_bytes()), original)
+            self.assertEqual(folder_state.read_bytes(), b"existing folder view")
+
+    def test_finder_defaults_work_without_saved_view_settings(self):
+        self.stub("pgrep", "exit 1")
+        result, calls = self.run_script("configure-finder.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [])
+        self.assertEqual(plistlib.loads(self.finder_prefs.read_bytes()), {
+            "ShowPathbar": True,
+            "ShowStatusBar": True,
+            "ShowRecentTags": False,
+            "StandardViewSettings": {"IconViewSettings": {"arrangeBy": "grid"}},
+        })
+
     def test_preflight_is_read_only(self):
         before = {path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}
         result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Preflight passed", result.stdout)
+        self.assertFalse(self.finder_prefs.exists())
         self.assertNotIn("Setup summary", result.stdout)
         self.assertEqual(calls, [])
         self.assertEqual({path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}, before)

@@ -19,6 +19,7 @@ start with [Set up a new Mac](#set-up-a-new-mac).
 | Set up without App Store apps | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --skip-app-store` | Runs full setup but leaves out the App Store step. |
 | Check before setup | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --check` | Checks prerequisites and config conflicts without changing anything. |
 | Apply configs only | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only` | Links configs and applies macOS preferences without installing software. |
+| Apply Finder defaults only | `/bin/bash "$HOME/.config-files/scripts/configure-finder.sh"` | Shows the path and status bars, hides sidebar tags, and defaults Icon View to Snap to Grid. |
 | Update a checkout | `git -C "$HOME/.config-files" pull --ff-only` | Updates linked files. Doesn't switch profiles, install packages, or reapply macOS preferences. |
 
 | Profile | Core packages | Optional Homebrew apps | App Store apps | Git identity | Raycast commands |
@@ -63,8 +64,8 @@ Full setup runs preflight again before installing any packages.
 ## After setup
 
 Setup installs the selected core software, links shared and profile configs,
-and applies Dock, menu bar, and keyboard preferences. Finish the steps that need
-input from you:
+and applies Dock, menu bar, keyboard, and Finder preferences. Finish the steps
+that need input from you:
 
 * [ ] **Open a new Zsh terminal** to load the linked shell config and find Homebrew.
 * [ ] **Verify your Git profile and signing key.** Follow [Verify your Git profile](#verify-your-git-profile).
@@ -226,8 +227,12 @@ Previews don't require ImageMagick.
 3. Links the remaining Zsh, Powerlevel10k, Vim, VS Code, and Git configs, along
    with the selected Git profile and Raycast commands.
 4. Applies [Dock](scripts/configure-dock.sh), [menu bar](scripts/configure-menubar.sh),
-   and [keyboard](scripts/configure-keyboard.sh) preferences. Configures GnuPG to
-   use `pinentry-mac` and reloads the agent. Does not import signing keys.
+   [keyboard](scripts/configure-keyboard.sh), and [Finder](scripts/configure-finder.sh)
+   preferences. Finder shows the path bar and the status bar (available space),
+   hides the sidebar Tags section without deleting tags, and defaults Icon View
+   to Snap to Grid. Finder relaunches if running; existing per-folder views can
+   still override the default. Configures GnuPG to use `pinentry-mac` and reloads
+   the agent. Does not import signing keys.
 5. Installs the profile's optional Homebrew apps. If this fails, setup reports it
    and continues to the next step.
 6. Waits for you to confirm App Store sign-in, then installs the selected profile's
