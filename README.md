@@ -238,8 +238,14 @@ Previews don't require ImageMagick.
    setup stays in place.
 
 Required setup steps stop on failure. Optional install failures leave core setup
-in place and result in a nonzero exit status after the remaining steps run. To
-rerun just core software installation or config linking, pass the profile explicitly:
+in place and result in a nonzero exit status after the remaining steps run.
+
+At the end of a setup run that passes preflight, the summary shows which phases
+completed, failed, were skipped, or never started. If an optional bundle fails,
+copy its `Retry:` command to rerun only that bundle. If a required phase fails,
+fix the reported error, then use its retry command and select the same profile.
+
+To rerun just core software installation or config linking, pass the profile explicitly:
 
 ```shell
 /bin/bash "$HOME/.config-files/scripts/install-software.sh" private
@@ -256,8 +262,8 @@ python3 tests/test_setup.py -v
 
 The tests use disposable homes and stub package installs, network calls,
 GnuPG, and GUI commands. They cover both profiles, Git identity selection,
-reruns, preflight conflicts, failed installs, App Store installs and retries,
-terminal startup, and Raycast script links.
+reruns, preflight conflicts, required and optional install failures, phase
+summaries and retry commands, terminal startup, and Raycast script links.
 
 For a GUI smoke test, use a clean Mac or a disposable Apple silicon macOS VM
 with a desktop session. Run `--check`, then setup. Confirm the Dock and fullscreen

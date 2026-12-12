@@ -171,41 +171,94 @@ if [[ "$mode" == check ]]; then
     exit 0
 fi
 
+core_phase=0 config_phase=1 gpg_phase=2 apps_phase=3 vscode_phase=4 store_phase=5
+phase_labels=('Core software' 'Configs and macOS preferences' 'GnuPG' 'Optional Homebrew apps' 'VS Code extensions' 'Mac App Store apps')
+phase_states=('not run' 'not run' 'not run' 'not run' 'not run' 'not run')
+phase_retries=()
+active_phase=-1
+setup_script="$repo_dir/scripts/mac-setup.sh"
+software_installer="$repo_dir/scripts/install-software.sh"
+printf -v setup_retry '%q ' /bin/bash "$setup_script" "$@"
+
+print_summary() {
+    local status=$1 phase
+    if (( status != 0 && active_phase >= 0 )); then
+        phase_states[active_phase]="failed (exit $status)"
+        phase_retries[active_phase]=${setup_retry% }
+    fi
+    printf '\nSetup summary (%s)\n' "$profile"
+    for phase in "${!phase_labels[@]}"; do
+        printf '  %s: %s\n' "${phase_labels[phase]}" "${phase_states[phase]}"
+        if [[ -n ${phase_retries[phase]:-} ]]; then
+            printf '    Retry: %s\n' "${phase_retries[phase]}"
+        fi
+    done
+}
+trap 'print_summary "$?"' EXIT
+
 if [[ "$mode" == full ]]; then
+    active_phase=$core_phase
     # Karabiner's background service can create its config directory during installation.
     /bin/bash -e "$repo_dir/scripts/link-config.sh" --karabiner-only "$profile"
 
     # Source the installer so later steps inherit the Homebrew PATH.
-    source "$repo_dir/scripts/install-software.sh" "$profile"
+    source "$software_installer" "$profile"
+    phase_states[core_phase]=complete
+else
+    for phase in "$core_phase" "$apps_phase" "$vscode_phase" "$store_phase"; do
+        phase_states[phase]='skipped (--config-only)'
+    done
 fi
+
+active_phase=$config_phase
 /bin/bash -e "$repo_dir/scripts/link-config.sh" "$profile"
 for script in "${setup_scripts[@]}"; do
     /bin/bash -e "$repo_dir/scripts/$script.sh"
 done
-/bin/bash -e "$repo_dir/scripts/configure-gpg.sh" "${gpg_options[@]}"
+phase_states[config_phase]=complete
+
+active_phase=$gpg_phase
+if [[ "$mode" == config-only ]] && { ! command -v gpgconf >/dev/null || ! type -P pinentry-mac >/dev/null; }; then
+    phase_states[gpg_phase]='skipped (gpgconf or pinentry-mac not on PATH)'
+else
+    /bin/bash -e "$repo_dir/scripts/configure-gpg.sh" "${gpg_options[@]}"
+    phase_states[gpg_phase]=complete
+fi
+active_phase=-1
 
 if [[ "$mode" == config-only ]]; then
-    printf '\nConfig setup complete. Software installation was skipped.\n'
     exit 0
 fi
 
-software_installer="$repo_dir/scripts/install-software.sh"
 printf '\nCore setup complete.\n'
 optional_status=0
+set_bundle_retry() {
+    local phase=$1 option=$2 retry
+    printf -v retry '/bin/bash %q %s %s' "$software_installer" "$option" "$profile"
+    phase_retries[phase]=$retry
+}
+
 install_optional_bundle() {
-    local label=$1 option=$2 status
+    local phase=$1 option=$2 status
     if /bin/bash "$software_installer" "$option" "$profile"; then
-        return 0
+        phase_states[phase]=complete
     else
         status=$?
-        printf '%s installation failed (exit %d). Continuing setup.\n' "$label" "$status" >&2
-        if (( optional_status == 0 )); then
+        phase_states[phase]="failed (exit $status)"
+        set_bundle_retry "$phase" "$option"
+        if (( phase == store_phase )); then
+            printf 'Check App Store sign-in and the installer error above before retrying.\n' >&2
             optional_status=$status
+        else
+            printf '%s installation failed (exit %d). Continuing setup.\n' "${phase_labels[phase]}" "$status" >&2
+            if (( optional_status == 0 )); then
+                optional_status=$status
+            fi
         fi
     fi
 }
-install_optional_bundle 'Optional Homebrew apps' --optional
-install_optional_bundle 'VS Code extensions' --vscode
+install_optional_bundle "$apps_phase" --optional
+install_optional_bundle "$vscode_phase" --vscode
 
 if [[ "$skip_app_store" == false ]]; then
     printf 'Open the Mac App Store and sign in with the Apple Account that owns the apps for this profile.\n' >&2
@@ -225,23 +278,9 @@ if [[ "$skip_app_store" == false ]]; then
 fi
 
 if [[ "$skip_app_store" == true ]]; then
-    printf 'Mac App Store installation skipped. To install later after signing in:\n  /bin/bash %q --app-store %s\n' \
-        "$software_installer" "$profile"
-    exit "$optional_status"
-fi
-
-printf 'Installing Mac App Store apps for the %s profile...\n' "$profile"
-if /bin/bash "$software_installer" --app-store "$profile"; then
-    if (( optional_status == 0 )); then
-        printf '\nSetup complete, including Mac App Store apps.\n'
-    else
-        printf '\nMac App Store apps installed; some optional installs failed.\n'
-    fi
-    exit "$optional_status"
+    phase_states[store_phase]='skipped (sign in before retrying)'
+    set_bundle_retry "$store_phase" --app-store
 else
-    status=$?
-    printf '\nMac App Store installation failed (exit %d). Core setup is complete.\n' "$status" >&2
-    printf 'Check App Store sign-in and the error above, then retry only this step:\n  /bin/bash %q --app-store %s\n' \
-        "$software_installer" "$profile" >&2
-    exit "$status"
+    install_optional_bundle "$store_phase" --app-store
 fi
+exit "$optional_status"

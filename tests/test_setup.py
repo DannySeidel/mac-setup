@@ -196,7 +196,13 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn("gpg-reload", calls)
         self.assertGreater(calls.index(optional_bundle), calls.index("gpg-reload"))
         self.assertIn("Open the Mac App Store and sign in", result.stderr)
-        self.assertIn("Setup complete, including Mac App Store apps", result.stdout)
+        self.assertIn(f"Setup summary ({profile})", result.stdout)
+        for phase in (
+            "Core software", "Configs and macOS preferences", "GnuPG",
+            "Optional Homebrew apps", "VS Code extensions", "Mac App Store apps",
+        ):
+            self.assertIn(f"{phase}: complete", result.stdout)
+        self.assertNotIn("Retry:", result.stdout)
         karabiner = self.home / ".config/karabiner"
         self.assertTrue(karabiner.is_symlink())
         self.assertEqual(karabiner.resolve(), self.checkout / "karabiner")
@@ -246,8 +252,11 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         result, calls = self.run_script("mac-setup.sh", "--config-only", profile="private")
 
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Software installation was skipped", result.stdout)
-        self.assertIn("Skipping GnuPG setup", result.stderr)
+        self.assertIn("Core software: skipped (--config-only)", result.stdout)
+        self.assertIn("Configs and macOS preferences: complete", result.stdout)
+        self.assertIn("GnuPG: skipped (gpgconf or pinentry-mac not on PATH)", result.stdout)
+        self.assertIn("Mac App Store apps: skipped (--config-only)", result.stdout)
+        self.assertNotIn("Retry:", result.stdout)
         self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -289,6 +298,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Preflight passed", result.stdout)
+        self.assertNotIn("Setup summary", result.stdout)
         self.assertEqual(calls, [])
         self.assertEqual({path: path.lstat().st_mtime_ns for path in self.home.rglob("*")}, before)
 
@@ -366,6 +376,20 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertTrue((self.home / ".config/karabiner").is_symlink())
         self.assertFalse((self.home / ".zshrc").exists())
         self.assertFalse(self.gpg_home.exists())
+        self.assertIn("Core software: failed (exit 42)", result.stdout)
+        self.assertIn("Configs and macOS preferences: not run", result.stdout)
+        self.assertIn("Mac App Store apps: not run", result.stdout)
+        self.assertIn("Retry: /bin/bash ", result.stdout)
+        self.assertIn("/scripts/mac-setup.sh", result.stdout)
+
+    def test_config_failure_identifies_phase_and_preserves_mode_in_retry(self):
+        self.stub("osascript", "exit 43")
+        result, calls = self.run_script("mac-setup.sh", "--config-only", profile="private")
+        self.assertEqual(result.returncode, 43, result.stderr)
+        self.assertIn("Configs and macOS preferences: failed (exit 43)", result.stdout)
+        self.assertIn("/scripts/mac-setup.sh --config-only", result.stdout)
+        self.assertIn("GnuPG: not run", result.stdout)
+        self.assertNotIn("gpg-reload", calls)
 
     def test_app_store_manifest_is_required_unless_skipped(self):
         (self.checkout / "work/Brewfile.app-store").unlink()
@@ -390,7 +414,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
             [f"bundle:{self.checkout}/work/Brewfile{suffix}" for suffix in ("", ".optional", ".vscode")],
         )
         self.assertNotIn("type yes", result.stderr)
-        self.assertIn("Mac App Store installation skipped", result.stdout)
+        self.assertIn("Mac App Store apps: skipped (sign in before retrying)", result.stdout)
         self.assertIn("--app-store work", result.stdout)
 
     def test_app_store_requires_affirmative_confirmation(self):
@@ -401,7 +425,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertIn("type yes", result.stderr)
-                self.assertIn("Mac App Store installation skipped", result.stdout)
+                self.assertIn("Mac App Store apps: skipped (sign in before retrying)", result.stdout)
                 self.assertIn("--app-store private", result.stdout)
                 self.assertEqual(
                     [call for call in calls if call.startswith("bundle:")],
@@ -414,8 +438,10 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
             "mac-setup.sh", profile="private", app_store_reply="yes\n", app_store_status=42,
         )
         self.assertEqual(result.returncode, 42, result.stderr)
-        self.assertIn("Core setup is complete", result.stderr)
-        self.assertIn("--app-store private", result.stderr)
+        self.assertIn("Check App Store sign-in", result.stderr)
+        self.assertIn("Mac App Store apps: failed (exit 42)", result.stdout)
+        self.assertIn("/scripts/install-software.sh --app-store private", result.stdout)
+        self.assertIn("Configs and macOS preferences: complete", result.stdout)
         self.assertEqual(calls[-1], f"bundle:{self.checkout}/private/Brewfile.app-store")
         self.assertIn("gpg-reload", calls)
         self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
@@ -431,6 +457,11 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
                 failed_phase = "Optional Homebrew apps" if optional_status else "VS Code extensions"
                 self.assertIn(f"{failed_phase} installation failed", result.stderr)
                 self.assertIn("Continuing setup", result.stderr)
+                self.assertIn(f"{failed_phase}: failed (exit {optional_status or vscode_status})", result.stdout)
+                self.assertIn("GnuPG: complete", result.stdout)
+                self.assertIn("Mac App Store apps: complete", result.stdout)
+                retry_flag = "--optional" if optional_status else "--vscode"
+                self.assertIn(f"/scripts/install-software.sh {retry_flag} private", result.stdout)
                 self.assertEqual(
                     calls[calls.index("gpg-reload") + 1:],
                     [f"bundle:{self.checkout}/private/Brewfile.{name}" for name in ("optional", "vscode", "app-store")],
