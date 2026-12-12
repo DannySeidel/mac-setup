@@ -65,6 +65,7 @@ profile=$(choose_profile) || {
 }
 
 printf 'Setup profile: %s\n' "$profile"
+printf '\n==> Checking setup prerequisites and config paths...\n'
 
 if [[ $(uname -s) != Darwin ]]; then
     echo "Setup requires macOS." >&2
@@ -130,7 +131,6 @@ else
     prepare_install
 fi
 
-echo "Checking setup prerequisites and config paths..."
 failed=0
 setup_scripts=(configure-dock configure-menubar configure-keyboard configure-finder)
 required_scripts=(link-config "${setup_scripts[@]}" configure-gpg)
@@ -196,8 +196,13 @@ print_summary() {
 }
 trap 'print_summary "$?"' EXIT
 
+announce_phase() {
+    printf '\n==> %s\n' "${phase_labels[$1]}"
+}
+
 if [[ "$mode" == full ]]; then
     active_phase=$core_phase
+    announce_phase "$core_phase"
     # Karabiner's background service can create its config directory during installation.
     /bin/bash -e "$repo_dir/scripts/link-config.sh" --karabiner-only "$profile"
 
@@ -211,6 +216,7 @@ else
 fi
 
 active_phase=$config_phase
+announce_phase "$config_phase"
 /bin/bash -e "$repo_dir/scripts/link-config.sh" "$profile"
 for script in "${setup_scripts[@]}"; do
     /bin/bash -e "$repo_dir/scripts/$script.sh"
@@ -221,6 +227,7 @@ active_phase=$gpg_phase
 if [[ "$mode" == config-only ]] && { ! command -v gpgconf >/dev/null || ! type -P pinentry-mac >/dev/null; }; then
     phase_states[gpg_phase]='skipped (gpgconf or pinentry-mac not on PATH)'
 else
+    announce_phase "$gpg_phase"
     /bin/bash -e "$repo_dir/scripts/configure-gpg.sh" "${gpg_options[@]}"
     phase_states[gpg_phase]=complete
 fi
@@ -240,6 +247,7 @@ set_bundle_retry() {
 
 install_optional_bundle() {
     local phase=$1 option=$2 status
+    announce_phase "$phase"
     if /bin/bash "$software_installer" "$option" "$profile"; then
         phase_states[phase]=complete
     else

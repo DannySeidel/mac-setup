@@ -81,11 +81,11 @@ esac
 case "$1" in
     --prefix) printf '%s\\n' "$FIXTURE_PREFIX" ;;
     bundle)
-        test "$#:$2:$3:$4" = '5:install:--no-upgrade:--file'
+        test "$#:$2:$3:$4:$5" = '6:install:--verbose:--no-upgrade:--file'
         test "$HOMEBREW_NO_INSTALL_CLEANUP" = 1
-        test -f "$5"
-        printf 'bundle:%s\\n' "$5" >> "$FIXTURE_LOG"
-        case "$5" in
+        test -f "$6"
+        printf 'bundle:%s\\n' "$6" >> "$FIXTURE_LOG"
+        case "$6" in
             */Brewfile) status=$BUNDLE_STATUS ;;
             */Brewfile.optional) status=$OPTIONAL_STATUS ;;
             */Brewfile.app-store) status=$APP_STORE_STATUS ;;
@@ -95,7 +95,7 @@ case "$1" in
             exit "$status"
         fi
         # Model the Karabiner service starting during the core install.
-        if [[ "$5" == */Brewfile && ! -e "$HOME/.config/karabiner" ]]; then
+        if [[ "$6" == */Brewfile && ! -e "$HOME/.config/karabiner" ]]; then
             mkdir -p "$HOME/.config/karabiner"
             printf '{}\\n' > "$HOME/.config/karabiner/karabiner.json"
         fi ;;
@@ -202,11 +202,17 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn("gpg-reload", calls)
         self.assertGreater(calls.index(optional_bundle), calls.index("gpg-reload"))
         self.assertIn("Open the Mac App Store and sign in", result.stderr)
-        self.assertIn(f"Setup summary ({profile})", result.stdout)
-        for phase in (
+        phases = (
             "Core software", "Configs and macOS preferences", "GnuPG",
             "Optional Homebrew apps", "Mac App Store apps",
-        ):
+        )
+        announcements = [line for line in result.stdout.splitlines() if line.startswith("==> ")]
+        self.assertEqual(announcements, [
+            "==> Checking setup prerequisites and config paths...",
+            *(f"==> {phase}" for phase in phases),
+        ])
+        self.assertIn(f"Setup summary ({profile})", result.stdout)
+        for phase in phases:
             self.assertIn(f"{phase}: complete", result.stdout)
         self.assertNotIn("Retry:", result.stdout)
         karabiner = self.home / ".config/karabiner"
@@ -517,6 +523,31 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertEqual(calls[-1], "gpg-reload")
         self.assertIn("Optional Homebrew apps: failed (exit 1)", result.stdout)
         self.assertIn("/scripts/install-software.sh --optional work", result.stdout)
+
+    def test_bundle_announces_start_and_failure_and_preserves_input(self):
+        self.stub("brew", '''
+case "$1" in
+    --prefix) printf '%s\\n' "$FIXTURE_PREFIX" ;;
+    bundle)
+        printf 'Installer prompt\\n' >&2
+        read -r reply
+        test "$reply" = 'continue'
+        echo 'Native Brew output'
+        exit 42 ;;
+    *) exit 99 ;;
+esac
+''')
+        result, _ = self.run_script(
+            "install-software.sh", "--optional", "private", profile="continue",
+        )
+        self.assertEqual(result.returncode, 42, result.stderr)
+        label = "Installing packages from private/Brewfile.optional"
+        self.assertIn("Native Brew output", result.stdout)
+        self.assertRegex(
+            result.stderr,
+            rf"(?m)^\[install\] {label}\.\.\.\nInstaller prompt\n"
+            rf"\[install\] Failed: {label} \(exit 42, \d+s\)\n\Z",
+        )
 
     def test_optional_retry_installs_only_its_bundle(self):
         core = self.checkout / "private/Brewfile"

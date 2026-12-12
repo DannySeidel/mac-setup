@@ -244,6 +244,10 @@ Previews don't require ImageMagick.
 Required setup steps stop on failure. Optional install failures leave core setup
 in place and result in a nonzero exit status after the remaining steps run.
 
+Setup announces each major phase before it starts. Software install steps report
+when they start and finish or fail, and Homebrew Bundle shows its own output as
+it runs. Watch for Homebrew or app installer prompts.
+
 At the end of a setup run that passes preflight, the summary shows which phases
 completed, failed, were skipped, or never started. If an optional bundle fails,
 copy its `Retry:` command to rerun only that bundle. If a required phase fails,
