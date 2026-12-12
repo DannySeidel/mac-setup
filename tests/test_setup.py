@@ -126,7 +126,12 @@ if [[ "$script" == *TISEnableInputSource* || "$script" == *TISSelectInputSource*
     exit 99
 fi
 echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
-        self.stub("pgrep", 'test "$*" = "-U $UID -x Finder"')  # Finder is running; TV is not.
+        self.stub("pgrep", '''
+case "$*" in
+    "-U $UID -x Finder"|"-U $UID -x ControlCenter") exit 0 ;;
+    *) exit 1 ;;
+esac
+''')
 
     def stub(self, name, body):
         executable = self.bin / name
@@ -182,6 +187,24 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
                     ["true"],
                 )
 
+    def assert_menu_bar_clock(self, calls, *, running=True):
+        prefix = "defaults:write com.apple.menuextra.clock "
+        writes = [call for call in calls if call.startswith(prefix)]
+        self.assertCountEqual([call[len(prefix):] for call in writes], [
+            "IsAnalog -bool false",
+            "Show24Hour -bool true",
+            "ShowSeconds -bool true",
+            "ShowAMPM -bool false",
+            "FlashDateSeparators -bool false",
+            "ShowDayOfWeek -bool false",
+            "ShowDate -int 2",
+        ])
+        self.assertFalse(any("AppleICUForce" in call for call in calls), calls)
+        restart = "killall:ControlCenter"
+        self.assertEqual(calls.count(restart), int(running))
+        if running:
+            self.assertLess(calls.index(writes[-1]), calls.index(restart))
+
     def assert_profile_setup(self, profile, expected_commands):
         result, calls = self.run_script("mac-setup.sh", profile=profile, app_store_reply="yes\n")
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -193,6 +216,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
             [core_bundle, optional_bundle, app_store_bundle],
         )
         self.assertIn("nvchad", calls)
+        self.assert_menu_bar_clock(calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -270,6 +294,7 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn("Mac App Store apps: skipped (--config-only)", result.stdout)
         self.assertNotIn("Retry:", result.stdout)
         self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
+        self.assert_menu_bar_clock(calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -305,6 +330,12 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
             (self.checkout / "raycast/scripts").resolve(),
             self.checkout / "work/raycast/scripts",
         )
+
+    def test_menu_bar_clock_defaults_work_without_control_center_running(self):
+        self.stub("pgrep", "exit 1")
+        result, calls = self.run_script("configure-menubar.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_menu_bar_clock(calls, running=False)
 
     def test_finder_defaults_merge_without_resetting_folder_views(self):
         folder_state = self.home / ".DS_Store"

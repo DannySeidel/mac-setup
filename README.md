@@ -228,11 +228,15 @@ Previews don't require ImageMagick.
    with the selected Git profile and Raycast commands.
 4. Applies [Dock](scripts/configure-dock.sh), [menu bar](scripts/configure-menubar.sh),
    [keyboard](scripts/configure-keyboard.sh), and [Finder](scripts/configure-finder.sh)
-   preferences. Finder shows the path bar and the status bar (available space),
-   hides the sidebar Tags section without deleting tags, and defaults Icon View
-   to Snap to Grid. Finder relaunches if running; existing per-folder views can
-   still override the default. Configures GnuPG to use `pinentry-mac` and reloads
-   the agent. Does not import signing keys.
+   preferences. The built-in menu bar clock is set to 24-hour time with seconds
+   (for example, `18:42:07`), without the date, weekday, or AM/PM. Setup leaves
+   the system-wide time format unchanged. If macOS still uses 12-hour time in
+   the menu bar, turn on **24-hour time** in **System Settings > General > Date & Time**.
+   Finder shows the path bar and the status bar (available space), hides the
+   sidebar Tags section without deleting tags, and defaults Icon View to Snap to
+   Grid. Finder relaunches if running; existing per-folder views can still
+   override the default. Configures GnuPG to use `pinentry-mac` and reloads the
+   agent. Does not import signing keys.
 5. Installs the profile's optional Homebrew apps. If this fails, setup reports it
    and continues to the next step.
 6. Waits for you to confirm App Store sign-in, then installs the selected profile's
