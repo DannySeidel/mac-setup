@@ -82,8 +82,12 @@ case "$1" in
         test "$HOMEBREW_NO_INSTALL_CLEANUP" = 1
         test -f "$5"
         printf 'bundle:%s\\n' "$5" >> "$FIXTURE_LOG"
-        if [[ "$BUNDLE_STATUS" != 0 ]]; then
-            exit "$BUNDLE_STATUS"
+        status=$BUNDLE_STATUS
+        if [[ "$5" == */Brewfile.app-store && ${APP_STORE_STATUS:-0} != 0 ]]; then
+            status=$APP_STORE_STATUS
+        fi
+        if [[ "$status" != 0 ]]; then
+            exit "$status"
         fi
         # Model the Karabiner service starting during the core install.
         if [[ "$5" == */Brewfile && ! -e "$HOME/.config/karabiner" ]]; then
@@ -119,12 +123,16 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         executable.write_text(f"#!/bin/bash\nset -e\n{body}\n")
         executable.chmod(0o755)
 
-    def run_script(self, script, *args, profile="", bundle_status=0):
+    def run_script(self, script, *args, profile="", bundle_status=0, app_store_status=0, app_store_reply=""):
         self.log.write_text("")
         result = subprocess.run(
             ["/bin/bash", str(self.checkout / "scripts" / script), *args],
-            input=f"{profile}\n",
-            env={**self.env, "BUNDLE_STATUS": str(bundle_status)},
+            input=f"{profile}\n{app_store_reply}",
+            env={
+                **self.env,
+                "BUNDLE_STATUS": str(bundle_status),
+                "APP_STORE_STATUS": str(app_store_status),
+            },
             capture_output=True, text=True, timeout=30,
         )
         return result, self.log.read_text().splitlines()
@@ -161,10 +169,14 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
                 )
 
     def assert_profile_setup(self, profile, expected_commands):
-        result, calls = self.run_script("mac-setup.sh", profile=profile)
+        result, calls = self.run_script("mac-setup.sh", profile=profile, app_store_reply="yes\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         core_bundle = f"bundle:{self.checkout}/{profile}/Brewfile"
-        self.assertEqual([call for call in calls if call.startswith("bundle:")], [core_bundle])
+        app_store_bundle = f"{core_bundle}.app-store"
+        self.assertEqual(
+            [call for call in calls if call.startswith("bundle:")],
+            [core_bundle, app_store_bundle],
+        )
         self.assertIn("nvchad", calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -172,7 +184,9 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertIn("osascript:spotlight", calls)
         self.assertIn("defaults:write com.apple.HIToolbox AppleFnUsageType -int 1", calls)
         self.assertIn("gpg-reload", calls)
-        self.assertIn(f"--app-store {profile}", result.stdout)
+        self.assertGreater(calls.index(app_store_bundle), calls.index("gpg-reload"))
+        self.assertIn("Open the Mac App Store and sign in", result.stderr)
+        self.assertIn("Setup complete, including Mac App Store apps", result.stdout)
         karabiner = self.home / ".config/karabiner"
         self.assertTrue(karabiner.is_symlink())
         self.assertEqual(karabiner.resolve(), self.checkout / "karabiner")
@@ -191,9 +205,13 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         nvim_config = self.home / ".config/nvim/init.lua"
         nvim_config.write_text("-- keep local config\n")
         link_inode = raycast.lstat().st_ino
-        result, calls = self.run_script("mac-setup.sh", profile=profile)
+        result, calls = self.run_script("mac-setup.sh", profile=profile, app_store_reply="\nyes\n")
+        self.assertIn("Enter yes or skip", result.stderr)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([call for call in calls if call.startswith("bundle:")], [core_bundle])
+        self.assertEqual(
+            [call for call in calls if call.startswith("bundle:")],
+            [core_bundle, app_store_bundle],
+        )
         self.assertNotIn("nvchad", calls)
         self.assertEqual(nvim_config.read_text(), "-- keep local config\n")
         self.assertEqual(raycast.lstat().st_ino, link_inode)
@@ -338,6 +356,59 @@ echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.assertTrue((self.home / ".config/karabiner").is_symlink())
         self.assertFalse((self.home / ".zshrc").exists())
         self.assertFalse(self.gpg_home.exists())
+
+    def test_app_store_manifest_is_required_unless_skipped(self):
+        (self.checkout / "work/Brewfile.app-store").unlink()
+        for args in (("--check",), ()):
+            with self.subTest(args=args):
+                result, calls = self.run_script("mac-setup.sh", *args, profile="work")
+                self.assertNotEqual(result.returncode, 0)
+                self.assertIn("Missing or unreadable Brewfile", result.stderr)
+                self.assertIn("work/Brewfile.app-store", result.stderr)
+                self.assertEqual(calls, [])
+
+        result, calls = self.run_script(
+            "mac-setup.sh", "--check", "--skip-app-store", profile="work",
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(calls, [])
+
+        result, calls = self.run_script("mac-setup.sh", "--skip-app-store", profile="work")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            [call for call in calls if call.startswith("bundle:")],
+            [f"bundle:{self.checkout}/work/Brewfile"],
+        )
+        self.assertNotIn("type yes", result.stderr)
+        self.assertIn("Mac App Store installation skipped", result.stdout)
+        self.assertIn("--app-store work", result.stdout)
+
+    def test_app_store_requires_affirmative_confirmation(self):
+        for reply in ("", "skip\n"):
+            with self.subTest(reply=reply):
+                result, calls = self.run_script(
+                    "mac-setup.sh", profile="private", app_store_reply=reply,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("type yes", result.stderr)
+                self.assertIn("Mac App Store installation skipped", result.stdout)
+                self.assertIn("--app-store private", result.stdout)
+                self.assertEqual(
+                    [call for call in calls if call.startswith("bundle:")],
+                    [f"bundle:{self.checkout}/private/Brewfile"],
+                )
+                self.assertIn("gpg-reload", calls)
+
+    def test_app_store_failure_preserves_core_setup_and_prints_retry(self):
+        result, calls = self.run_script(
+            "mac-setup.sh", profile="private", app_store_reply="yes\n", app_store_status=42,
+        )
+        self.assertEqual(result.returncode, 42, result.stderr)
+        self.assertIn("Core setup is complete", result.stderr)
+        self.assertIn("--app-store private", result.stderr)
+        self.assertEqual(calls[-1], f"bundle:{self.checkout}/private/Brewfile.app-store")
+        self.assertIn("gpg-reload", calls)
+        self.assertTrue((self.home / ".gitconfig-profile").is_symlink())
 
     def test_app_store_retry_does_not_run_core_setup(self):
         for profile in ("work", "private"):

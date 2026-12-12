@@ -1,11 +1,14 @@
 #!/bin/bash
 set -e
 
-case "$#:${1:-}" in
-    0:) mode=full ;;
-    1:--check) mode=check ;;
-    1:--config-only) mode=config-only ;;
-    *) echo "Usage: mac-setup.sh [--check|--config-only]" >&2; exit 1 ;;
+skip_app_store=false
+case "$#:${1:-}:${2:-}" in
+    0::) mode=full ;;
+    1:--skip-app-store:) mode=full; skip_app_store=true ;;
+    1:--check:) mode=check ;;
+    2:--check:--skip-app-store|2:--skip-app-store:--check) mode=check; skip_app_store=true ;;
+    1:--config-only:) mode=config-only ;;
+    *) echo "Usage: mac-setup.sh [[--check] [--skip-app-store] | --config-only]" >&2; exit 1 ;;
 esac
 
 draw_profile_menu() {
@@ -133,11 +136,17 @@ setup_scripts=(configure-dock configure-menubar configure-keyboard)
 required_scripts=(link-config "${setup_scripts[@]}" configure-gpg)
 if [[ "$mode" != config-only ]]; then
     required_scripts+=(install-software)
-    brewfile="$repo_dir/$profile/Brewfile"
-    if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
-        echo "Missing or unreadable Brewfile: $brewfile" >&2
-        failed=1
+    manifests=(Brewfile)
+    if [[ "$skip_app_store" == false ]]; then
+        manifests+=(Brewfile.app-store)
     fi
+    for manifest in "${manifests[@]}"; do
+        brewfile="$repo_dir/$profile/$manifest"
+        if [[ ! -f "$brewfile" || ! -r "$brewfile" ]]; then
+            echo "Missing or unreadable Brewfile: $brewfile" >&2
+            failed=1
+        fi
+    done
 fi
 
 for script in "${required_scripts[@]}"; do
@@ -180,6 +189,38 @@ if [[ "$mode" == config-only ]]; then
     exit 0
 fi
 
-printf '\nCore setup complete. Mac App Store apps in %s were deferred.\n' "$profile/Brewfile.app-store"
-printf 'After signing into the App Store, install them with:\n  /bin/bash %q --app-store %s\n' \
-    "$repo_dir/scripts/install-software.sh" "$profile"
+software_installer="$repo_dir/scripts/install-software.sh"
+printf '\nCore setup complete.\n'
+if [[ "$skip_app_store" == false ]]; then
+    printf 'Open the Mac App Store and sign in with the Apple Account that owns the apps for this profile.\n' >&2
+    while :; do
+        printf 'Once signed in, type yes to continue or skip to install later: ' >&2
+        if ! read -r answer; then
+            printf '\nNo App Store sign-in confirmation received.\n' >&2
+            skip_app_store=true
+            break
+        fi
+        case "$answer" in
+            [Yy]|[Yy][Ee][Ss]) break ;;
+            [Ss][Kk][Ii][Pp]) skip_app_store=true; break ;;
+            *) printf 'Enter yes or skip.\n' >&2 ;;
+        esac
+    done
+fi
+
+if [[ "$skip_app_store" == true ]]; then
+    printf 'Mac App Store installation skipped. To install later after signing in:\n  /bin/bash %q --app-store %s\n' \
+        "$software_installer" "$profile"
+    exit 0
+fi
+
+printf 'Installing Mac App Store apps for the %s profile...\n' "$profile"
+if /bin/bash "$software_installer" --app-store "$profile"; then
+    printf '\nSetup complete, including Mac App Store apps.\n'
+else
+    status=$?
+    printf '\nMac App Store installation failed (exit %d). Core setup is complete.\n' "$status" >&2
+    printf 'Check App Store sign-in and the error above, then retry only this step:\n  /bin/bash %q --app-store %s\n' \
+        "$software_installer" "$profile" >&2
+    exit "$status"
+fi
