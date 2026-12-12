@@ -21,6 +21,7 @@ start with [Set up a new Mac](#set-up-a-new-mac).
 | Apply configs only | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only` | Links configs and applies macOS preferences without installing software. |
 | Apply Finder defaults only | `/bin/bash "$HOME/.config-files/scripts/configure-finder.sh"` | Shows the path and status bars, hides sidebar tags, and defaults Icon View to Snap to Grid. |
 | Apply the Dock layout only | `/bin/bash "$HOME/.config-files/scripts/configure-dock.sh" private` | Applies Dock preferences and pinned apps. Use `work` for the Work layout. |
+| Apply the menu bar order only | `/bin/bash "$HOME/.config-files/scripts/configure-menubar-order.sh"` | Applies preferred positions on macOS 27 if the native position store is accessible. |
 | Update a checkout | `git -C "$HOME/.config-files" pull --ff-only` | Updates linked files. Doesn't switch profiles, install packages, or reapply macOS preferences. |
 
 | Profile | Core packages | Optional Homebrew apps | App Store apps | Git identity | Raycast commands |
@@ -281,6 +282,31 @@ Missing apps are logged and skipped; if none of the listed apps are installed,
 existing pins are kept. A list containing only comments or blank lines explicitly
 clears the pinned app section. After installing a skipped app, use the Dock-only
 command above to apply the list again.
+
+## Customize the menu bar order
+
+Edit [`menubar/positions.txt`](menubar/positions.txt). Both profiles apply this
+list automatically on macOS 27, including with `--config-only`. Each row is a
+preferred position in points from the right edge, a tab, and the macOS item ID.
+Lower numbers place items farther right. The starter list reflects known items
+from the Private Mac; it leaves the clock, Control Center, and menu bar manager
+controls alone.
+
+To look up IDs on macOS 27, run:
+
+```shell
+defaults read "$HOME/Library/Group Containers/com.apple.MenuBar/Library/Preferences/com.apple.MenuBar" TrailingItemPreferredPositions
+```
+
+This uses an undocumented macOS preference. If the store is missing or not
+readable, setup logs a skip. After signing in to the desktop, rerun the menu
+bar-only command if needed. The terminal may need Full Disk Access. Earlier
+macOS versions skip the order step and still apply the clock settings.
+
+This sets preferred positions, not visibility: it doesn't launch apps, enable
+icons, or move system-anchored items. macOS can adjust placement to fit the
+screen, and menu bar managers can apply their own layouts. Applying the list
+restarts MenuBarAgent if it's running, so the menu bar may briefly disappear.
 
 ## Test setup changes
 

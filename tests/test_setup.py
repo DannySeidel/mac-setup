@@ -30,6 +30,13 @@ class SetupTests(unittest.TestCase):
         self.gpg_home = self.home / "GnuPG"
         self.finder_prefs = root / "fixture Finder.plist"
         self.dock_prefs = root / "fixture Dock.plist"
+        self.menubar_store = (
+            self.home / "Library/Group Containers/com.apple.MenuBar/Library/Preferences/com.apple.MenuBar.plist"
+        )
+        self.menubar_store.parent.mkdir(parents=True)
+        self.menubar_store.touch()
+        self.menubar_prefs = root / "fixture Menu Bar.plist"
+        self.menubar_prefs.write_bytes(plistlib.dumps({"TrailingItemPreferredPositions": {}}))
         self.env = {
             "HOME": str(self.home),
             "GNUPGHOME": str(self.gpg_home),
@@ -39,10 +46,11 @@ class SetupTests(unittest.TestCase):
             "FIXTURE_PREFIX": str(tools),
             "FIXTURE_FINDER_PREFS": str(self.finder_prefs),
             "FIXTURE_DOCK_PREFS": str(self.dock_prefs),
+            "FIXTURE_MENUBAR_PREFS": str(self.menubar_prefs),
         }
 
         for path in (
-            "scripts", "raycast/shared-scripts",
+            "scripts", "menubar", "raycast/shared-scripts",
             "private/raycast/scripts", "work/raycast/scripts",
         ):
             shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
@@ -69,7 +77,7 @@ class SetupTests(unittest.TestCase):
         )
 
         self.stub("uname", 'case "$1" in -s) echo Darwin;; -m) echo arm64;; *) exit 99;; esac')
-        self.stub("sw_vers", 'echo 15.4')
+        self.stub("sw_vers", 'echo 27.2')
         self.stub("xcode-select", 'test "$*" = -p')
         self.stub("xcrun", 'test "$*" = "--no-cache --find clang"')
         self.stub("curl", 'echo "unexpected network request" >> "$FIXTURE_LOG"; exit 99')
@@ -118,6 +126,10 @@ esac
 if [[ "$2" == com.apple.finder ]]; then
     exec /usr/bin/defaults "$1" "${FIXTURE_FINDER_PREFS%.plist}" "${@:3}"
 fi
+if [[ "$2" == "$HOME/Library/Group Containers/com.apple.MenuBar/Library/Preferences/com.apple.MenuBar" ]]; then
+    printf 'defaults:menubar:%s:%s\\n' "$1" "$3" >> "$FIXTURE_LOG"
+    exec /usr/bin/defaults "$1" "${FIXTURE_MENUBAR_PREFS%.plist}" "${@:3}"
+fi
 if [[ "$2" == com.apple.dock ]]; then
     printf 'defaults:dock:%s:%s\\n' "$1" "$3" >> "$FIXTURE_LOG"
     exec /usr/bin/defaults "$1" "${FIXTURE_DOCK_PREFS%.plist}" "${@:3}"
@@ -136,7 +148,7 @@ fi
 echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.stub("pgrep", '''
 case "$*" in
-    "-U $UID -x Finder"|"-U $UID -x ControlCenter"|"-U $UID -x Dock") exit 0 ;;
+    "-U $UID -x Finder"|"-U $UID -x ControlCenter"|"-U $UID -x Dock"|"-U $UID -x MenuBarAgent") exit 0 ;;
     *) exit 1 ;;
 esac
 ''')
@@ -227,6 +239,7 @@ esac
         self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps" / f"{profile}.app")])
         self.assertGreater(calls.index("defaults:dock:write:persistent-apps"), calls.index(app_store_bundle))
         self.assert_menu_bar_clock(calls)
+        self.assert_menu_bar_order(calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -306,6 +319,7 @@ esac
         self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
         self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps/private.app")])
         self.assert_menu_bar_clock(calls)
+        self.assert_menu_bar_order(calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -383,6 +397,53 @@ esac
             "ShowRecentTags": False,
             "StandardViewSettings": {"IconViewSettings": {"arrangeBy": "grid"}},
         })
+
+    def assert_menu_bar_order(self, calls):
+        write = "defaults:menubar:write:TrailingItemPreferredPositions"
+        self.assertEqual(calls.count(write), 1)
+        self.assertLess(calls.index(write), calls.index("killall:MenuBarAgent"))
+        prefs = plistlib.loads(self.menubar_prefs.read_bytes())
+        self.assertEqual(prefs["TrailingItemPreferredPositions"]["module:WiFi"], 197.5)
+
+    def test_menu_bar_order_merges_without_changing_other_preferences(self):
+        self.menubar_prefs.write_bytes(plistlib.dumps({
+            "TrailingItemPreferredPositions": {"module:Clock": 0.0, "module:WiFi": 999.0},
+            "OtherPreference": True,
+        }))
+        for _ in range(2):
+            result, calls = self.run_script("configure-menubar-order.sh")
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assert_menu_bar_order(calls)
+            prefs = plistlib.loads(self.menubar_prefs.read_bytes())
+            self.assertEqual(prefs["TrailingItemPreferredPositions"]["module:Clock"], 0.0)
+            self.assertIs(prefs["OtherPreference"], True)
+
+    def test_menu_bar_order_skips_unsupported_or_unavailable_store(self):
+        before = self.menubar_prefs.read_bytes()
+        for version in ("26.6", "28.0"):
+            with self.subTest(version=version):
+                self.stub("sw_vers", f"echo {version}")
+                result, calls = self.run_script("configure-menubar-order.sh")
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Skipping menu bar order", result.stdout)
+                self.assertEqual(calls, [])
+                self.assertEqual(self.menubar_prefs.read_bytes(), before)
+
+        self.stub("sw_vers", "echo 27.2")
+        self.menubar_store.unlink()
+        result, calls = self.run_script("configure-menubar-order.sh")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("inaccessible", result.stderr)
+        self.assertEqual(calls, [])
+        self.assertFalse(self.menubar_store.exists())
+        self.assertEqual(self.menubar_prefs.read_bytes(), before)
+
+    def test_invalid_menu_bar_order_stops_preflight(self):
+        (self.checkout / "menubar/positions.txt").write_text("5 module:WiFi\n")
+        result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Expected a numeric position, tab", result.stderr)
+        self.assertEqual(calls, [])
 
     def pinned_dock_apps(self):
         prefs = plistlib.loads(self.dock_prefs.read_bytes())

@@ -132,7 +132,7 @@ else
 fi
 
 failed=0
-setup_scripts=(configure-menubar configure-keyboard configure-finder)
+setup_scripts=(configure-menubar configure-menubar-order configure-keyboard configure-finder)
 required_scripts=(link-config "${setup_scripts[@]}" configure-gpg configure-dock)
 if [[ "$mode" != config-only ]]; then
     required_scripts+=(install-software)
@@ -164,6 +164,9 @@ if [[ -f "$repo_dir/scripts/configure-gpg.sh" && -r "$repo_dir/scripts/configure
 fi
 if [[ -f "$repo_dir/scripts/configure-dock.sh" && -r "$repo_dir/scripts/configure-dock.sh" ]]; then
     /bin/bash "$repo_dir/scripts/configure-dock.sh" --check "$profile" || failed=1
+fi
+if [[ -f "$repo_dir/scripts/configure-menubar-order.sh" && -r "$repo_dir/scripts/configure-menubar-order.sh" ]]; then
+    /bin/bash "$repo_dir/scripts/configure-menubar-order.sh" --check || failed=1
 fi
 if (( failed )); then
     echo "Preflight found problems. No packages or configs were changed." >&2

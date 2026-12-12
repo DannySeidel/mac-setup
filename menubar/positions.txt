@@ -1,0 +1,19 @@
+# macOS 27 preferred positions, in points from the right edge.
+# Format: position followed by a tab and the macOS item ID. Lower = farther right.
+# Based on the existing Private Mac layout. The clock, Control Center, and
+# menu bar manager dividers are intentionally not managed here.
+82.5	status:com.mowglii.ItsycalApp::ItsycalStatusItem
+171.5	module:Battery
+197.5	module:WiFi
+219.5	module:Sound
+279.5	status:ch.protonvpn.mac::Item-0
+307.5	status:com.apple.TextInputMenuAgent::Item-0
+311.5	module:FocusModes
+312	status:com.raycast.macos::raycastIcon
+351.5	module:ScreenMirroring
+422	status:com.lowtechguys.rcmd::Item-0
+460	status:com.adobe.acc.AdobeCreativeCloud::Item-0
+481	status:com.github.githubapp::Item-0
+500	status:org.pqrs.Karabiner-Console-User-Server::Item-0
+529	status:com.bitwarden.desktop::Item-0
+561	status:com.zzd.Xnip::Item-0
