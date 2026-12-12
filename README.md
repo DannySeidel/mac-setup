@@ -184,11 +184,10 @@ Previews don't require ImageMagick.
 
 * **Terminal:** Zsh finds Homebrew on `PATH` or in its standard macOS locations
   and loads optional tools such as `rbenv` and `nvm` only if installed.
-* **Keyboard:** Setup selects **U.S. International - PC**, enables **German**,
-  and turns off other layouts without removing them. **Fn/Globe** switches input
-  sources. Setup disables Spotlight's **Command-Space** shortcut without
-  assigning one in Raycast. Log out and back in if macOS hasn't picked up the
-  new settings.
+* **Keyboard:** Setup leaves your enabled keyboard languages and current layout
+  unchanged. It sets **Fn/Globe** to switch between your existing input sources
+  and disables Spotlight's **Command-Space** shortcut without assigning one in
+  Raycast. Log out and back in if macOS hasn't picked up the new settings.
 * **Accent menu:** In an app that supports it, hold a letter such as `a` or `o`
   to see its variants instead of repeating the letter. Quit and reopen apps that
   haven't picked up the change.

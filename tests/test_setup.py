@@ -104,8 +104,14 @@ esac
         for name in ("defaults", "killall"):
             self.stub(name, f'printf \'{name}:%s\\n\' "$*" >> "$FIXTURE_LOG"')
         self.stub("osascript", '''test "$*" = '-l JavaScript'
-cat >/dev/null
-echo 'osascript:keyboard' >> "$FIXTURE_LOG"''')
+script=$(cat)
+[[ "$script" == *com.apple.symbolichotkeys* ]]
+if [[ "$script" == *TISEnableInputSource* || "$script" == *TISSelectInputSource* ||
+      "$script" == *TISDisableInputSource* ]]; then
+    echo 'Setup must not change keyboard input sources.' >&2
+    exit 99
+fi
+echo 'osascript:spotlight' >> "$FIXTURE_LOG"''')
         self.stub("pgrep", 'exit 1')  # TV is not running.
 
     def stub(self, name, body):
@@ -163,7 +169,7 @@ echo 'osascript:keyboard' >> "$FIXTURE_LOG"''')
         self.assertIn("killall:Dock", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
         self.assertIn("defaults:write NSGlobalDomain ApplePressAndHoldEnabled -bool true", calls)
-        self.assertIn("osascript:keyboard", calls)
+        self.assertIn("osascript:spotlight", calls)
         self.assertIn("defaults:write com.apple.HIToolbox AppleFnUsageType -int 1", calls)
         self.assertIn("gpg-reload", calls)
         self.assertIn(f"--app-store {profile}", result.stdout)
@@ -214,11 +220,11 @@ echo 'osascript:keyboard' >> "$FIXTURE_LOG"''')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Software installation was skipped", result.stdout)
         self.assertIn("Skipping GnuPG setup", result.stderr)
-        self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:keyboard")) for call in calls), calls)
+        self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
         self.assertIn("killall:Dock", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
         self.assertIn("defaults:write NSGlobalDomain ApplePressAndHoldEnabled -bool true", calls)
-        self.assertIn("osascript:keyboard", calls)
+        self.assertIn("osascript:spotlight", calls)
         self.assertIn("defaults:write com.apple.HIToolbox AppleFnUsageType -int 1", calls)
         self.assertTrue((self.home / ".zshrc").is_symlink())
         self.assertTrue((self.home / ".config/karabiner").is_symlink())
