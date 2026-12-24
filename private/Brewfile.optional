@@ -2,7 +2,6 @@
 cask "adobe-dng-converter"
 cask "adobe-creative-cloud"
 cask "airbuddy"
-cask "google-chrome"
 cask "google-drive"
 cask "hammerspoon"
 cask "iina"
