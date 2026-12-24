@@ -61,12 +61,14 @@ class SetupTests(unittest.TestCase):
             (self.checkout / profile / "dock-apps.txt").write_text(f"~/Apps/{profile}.app\n")
             (self.home / "Apps" / f"{profile}.app").mkdir(parents=True)
         for path in (
-            ".vimrc", ".p10k.zsh", ".zshrc", ".hushlogin", "vscode/settings.json",
-            "vscode/keybindings.json", "karabiner/karabiner.json",
+            ".vimrc", ".p10k.zsh", ".zshrc", ".hushlogin", "karabiner/karabiner.json",
         ):
             target = self.checkout / path
             target.parent.mkdir(parents=True, exist_ok=True)
             target.touch()
+        zed_settings = self.checkout / "zed/settings.json"
+        zed_settings.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / "zed/settings.json", zed_settings)
         for path in ("git/.gitconfig", "work/git/.gitconfig", "private/git/.gitconfig"):
             target = self.checkout / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -226,6 +228,9 @@ esac
             self.assertLess(calls.index(writes[-1]), calls.index(restart))
 
     def assert_profile_setup(self, profile, expected_commands):
+        existing_zed_settings = self.home / ".config/zed/settings.json"
+        existing_zed_settings.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(REPO / "zed/settings.json", existing_zed_settings)
         result, calls = self.run_script("mac-setup.sh", profile=profile, app_store_reply="yes\n")
         self.assertEqual(result.returncode, 0, result.stderr)
         core_bundle = f"bundle:{self.checkout}/{profile}/Brewfile"
@@ -236,6 +241,8 @@ esac
             [core_bundle, optional_bundle, app_store_bundle],
         )
         self.assertIn("nvchad", calls)
+        self.assertTrue((self.home / ".config/nvim").is_dir())
+        self.assertTrue((self.home / ".vimrc").is_symlink())
         self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps" / f"{profile}.app")])
         self.assertGreater(calls.index("defaults:dock:write:persistent-apps"), calls.index(app_store_bundle))
         self.assert_menu_bar_clock(calls)
@@ -277,6 +284,11 @@ esac
         self.assertEqual(qr.resolve(), self.checkout / "raycast/shared-scripts/create-qr-code.swift")
         self.assertTrue(os.access(qr, os.X_OK))
 
+        zed_settings = self.home / ".config/zed/settings.json"
+        self.assertTrue(zed_settings.is_symlink())
+        self.assertEqual(zed_settings.resolve(), self.checkout / "zed/settings.json")
+        self.assertEqual(zed_settings.read_bytes(), (self.checkout / "zed/settings.json").read_bytes())
+        zed_link_inode = zed_settings.lstat().st_ino
         nvim_config = self.home / ".config/nvim/init.lua"
         nvim_config.write_text("-- keep local config\n")
         link_inode = raycast.lstat().st_ino
@@ -289,6 +301,7 @@ esac
         )
         self.assertNotIn("nvchad", calls)
         self.assertEqual(nvim_config.read_text(), "-- keep local config\n")
+        self.assertEqual(zed_settings.lstat().st_ino, zed_link_inode)
         self.assertEqual(raycast.lstat().st_ino, link_inode)
         self.assertFalse((raycast / "scripts").exists())
 
@@ -336,6 +349,7 @@ esac
             (self.checkout / "raycast/scripts").resolve(),
             self.checkout / "private/raycast/scripts",
         )
+        self.assertTrue((self.home / ".config/zed/settings.json").is_symlink())
         self.assertFalse((self.home / ".config/nvim").exists())
         self.assertFalse(self.gpg_home.exists())
 
@@ -532,6 +546,18 @@ esac
                     os.close(slave)
                     os.close(master)
 
+    def test_preflight_rejects_different_zed_settings(self):
+        existing = self.home / ".config/zed/settings.json"
+        existing.parent.mkdir(parents=True)
+        existing.write_text('{"theme":"user-custom"}\n')
+
+        result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
+
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(str(existing), result.stderr)
+        self.assertEqual(existing.read_text(), '{"theme":"user-custom"}\n')
+        self.assertEqual(calls, [])
+
     def test_conflicts_stop_setup_before_install(self):
         zshrc = self.home / ".zshrc"
         zshrc.write_text("keep my shell config\n")
@@ -702,13 +728,14 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(calls, [f"bundle:{optional}"])
 
-    def test_brewfiles_install_vs_code_without_extensions(self):
+    def test_brewfiles_install_zed_not_neovim_or_vs_code(self):
         for profile in ("work", "private"):
             with self.subTest(profile=profile):
                 profile_dir = REPO / profile
-                self.assertIn('cask "visual-studio-code"', (profile_dir / "Brewfile").read_text())
-                for brewfile in profile_dir.glob("Brewfile*"):
-                    self.assertNotRegex(brewfile.read_text(), r"(?m)^\s*vscode\b", str(brewfile))
+                core = (profile_dir / "Brewfile").read_text()
+                self.assertIn('cask "zed"', core)
+                self.assertIn('brew "neovim"', core)
+                self.assertNotIn('cask "visual-studio-code"', core)
 
     def test_app_store_retry_does_not_run_core_setup(self):
         for profile in ("work", "private"):
@@ -730,9 +757,15 @@ esac
         return subprocess.run(
             [
                 "/bin/zsh", "-d", "-i", *(["-l"] if login else []), "-c",
-                'print -rl -- "$HOMEBREW_PREFIX" "$path[1]" "$path[2]" "$EDITOR"',
+                'print -rl -- "$HOMEBREW_PREFIX" "$path[1]" "$path[2]" "$EDITOR" "$HOMEBREW_EDITOR"',
             ],
-            env={**self.env, "FIXTURE_PREFIX": str(prefix), "ZDOTDIR": str(self.home)},
+            env={
+                **self.env,
+                "FIXTURE_PREFIX": str(prefix),
+                "ZDOTDIR": str(self.home),
+                "EDITOR": "",
+                "HOMEBREW_EDITOR": "",
+            },
             capture_output=True, text=True, timeout=30,
         )
 
@@ -746,7 +779,7 @@ esac
         self.assertEqual(result.stderr, "")
         self.assertEqual(
             result.stdout.splitlines(),
-            [str(prefix), str(prefix / "bin"), str(prefix / "sbin"), "vim"],
+            [str(prefix), str(prefix / "bin"), str(prefix / "sbin"), "vim", "vim"],
         )
 
     def test_interactive_terminal_loads_optional_tools_once(self):
@@ -767,7 +800,7 @@ esac
 
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stderr, "")
-        self.assertEqual(result.stdout.splitlines()[-1], "nvim")
+        self.assertEqual(result.stdout.splitlines()[-2:], ["nvim", "nvim"])
         self.assertCountEqual(
             self.log.read_text().splitlines(),
             ["autosuggestions", "zoxide", "fzf", "rbenv", "nvm", "nvm-completion"],

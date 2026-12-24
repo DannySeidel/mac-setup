@@ -1,0 +1,48 @@
+// Zed settings
+//
+// For information on how to configure Zed, see the Zed
+// documentation: https://zed.dev/docs/configuring-zed
+//
+// To see all of Zed's default settings without changing your
+// custom settings, run `zed: open default settings` from the
+// command palette (cmd-shift-p / ctrl-shift-p)
+{
+  "autosave": {
+    "after_delay": {
+      "milliseconds": 1000
+    }
+  },
+  "agent": {
+    "dock": "right",
+    "threads_sidebar": {
+      "auto_open": false
+    },
+    "favorite_models": [],
+    "model_parameters": [],
+    "auto_generate_thread_titles": true
+  },
+  "window_title_format": "${projectName}${separator}${fileName}",
+  "tab_bar": {
+    "show": true
+  },
+  "title_bar": {
+    "show_branch_status_icon": false
+  },
+  "project_panel": {
+    "dock": "left",
+    "hide_root": false,
+    "button": true
+  },
+  "icon_theme": "Zed (Default)",
+  "cli_default_open_behavior": "existing_window",
+  "session": {
+    "trust_all_worktrees": true
+  },
+  "ui_font_size": 16,
+  "buffer_font_size": 15.0,
+  "theme": {
+    "mode": "system",
+    "light": "One Light",
+    "dark": "One Dark",
+  },
+}

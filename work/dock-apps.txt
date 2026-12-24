@@ -3,6 +3,6 @@
 /Applications/Google Chrome.app
 /System/Applications/Mail.app
 /System/Applications/Calendar.app
-/Applications/Visual Studio Code.app
+/Applications/Zed.app
 /Applications/Warp.app
 /System/Applications/System Settings.app

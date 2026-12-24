@@ -222,11 +222,10 @@ Previews don't require ImageMagick.
    paths. If it opens Apple's tools installer, finish installation and rerun setup.
 2. Links `~/.config/karabiner` before installing packages so the Karabiner service
    can't create a competing default directory. Finds or installs Homebrew and
-   installs missing formulae and core casks, including VS Code. Setup does not
-   install or remove VS Code extensions.
-   Skips routine upgrades and cache cleanup, though Homebrew may upgrade a
-   dependency needed by a new package. Installs NvChad only when no Neovim config exists.
-3. Links the remaining Zsh, Powerlevel10k, Vim, VS Code, and Git configs, along
+   installs missing formulae and core casks, including Zed and Neovim. Skips
+   routine upgrades and cache cleanup, though Homebrew may upgrade a dependency
+   needed by a new package. Installs NvChad only when no Neovim config exists.
+3. Links the remaining Zsh, Powerlevel10k, Vim/Neovim, Zed, and Git configs, along
    with the selected Git profile and Raycast commands.
 4. Applies [menu bar](scripts/configure-menubar.sh),
    [keyboard](scripts/configure-keyboard.sh), and [Finder](scripts/configure-finder.sh)

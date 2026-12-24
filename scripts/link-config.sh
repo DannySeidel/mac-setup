@@ -13,12 +13,15 @@ case "$#:${1:-}" in
 esac
 
 check_link() {
-    local source=$1 destination=$2 parent
+    local source=$1 destination=$2 allow_identical=${3:-false} parent
     if [[ ! -e "$source" ]]; then
         echo "Missing configuration source: $source" >&2
         return 1
     fi
     if [[ -L "$destination" && "$destination" -ef "$source" ]]; then
+        return
+    fi
+    if [[ "$allow_identical" == true && -f "$destination" && ! -L "$destination" ]] && cmp -s "$source" "$destination"; then
         return
     fi
     if [[ -e "$destination" || -L "$destination" ]]; then
@@ -41,8 +44,8 @@ check_link() {
 
 failed=0
 link_config() {
-    local source="$HOME/.config-files/$1" destination="$HOME/$2"
-    if ! check_link "$source" "$destination"; then
+    local source="$HOME/.config-files/$1" destination="$HOME/$2" allow_identical=${3:-false} link_temp
+    if ! check_link "$source" "$destination" "$allow_identical"; then
         if [[ "$check_only" == true ]]; then
             failed=1
             return 0
@@ -50,6 +53,12 @@ link_config() {
         return 1
     fi
     if [[ "$check_only" == true || ( -L "$destination" && "$destination" -ef "$source" ) ]]; then
+        return 0
+    fi
+    if [[ "$allow_identical" == true && -f "$destination" && ! -L "$destination" ]] && cmp -s "$source" "$destination"; then
+        link_temp="$destination.config-files-link.$$"
+        ln -sh "$source" "$link_temp"
+        mv -f "$link_temp" "$destination"
         return 0
     fi
     mkdir -p "$(dirname "$destination")"
@@ -74,8 +83,7 @@ link_config .p10k.zsh .p10k.zsh
 link_config .zshrc .zshrc
 link_config .hushlogin .hushlogin
 
-link_config vscode/settings.json "Library/Application Support/Code/User/settings.json"
-link_config vscode/keybindings.json "Library/Application Support/Code/User/keybindings.json"
+link_config zed/settings.json .config/zed/settings.json true
 
 link_config git/.gitconfig .gitconfig
 link_config "$profile/git/.gitconfig" .gitconfig-profile

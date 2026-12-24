@@ -39,4 +39,4 @@ brew "typst"
 brew "unar"
 
 # Editor
-cask "visual-studio-code"
+cask "zed"
