@@ -7,5 +7,6 @@
 /System/Applications/Calendar.app
 /Applications/Bitwarden.app
 /Applications/Adobe Lightroom Classic/Adobe Lightroom Classic.app
+/Applications/Zed.app
 /Applications/Warp.app
 /System/Applications/System Settings.app
