@@ -21,7 +21,7 @@ start with [Set up a new Mac](#set-up-a-new-mac).
 | Apply configs only | `/bin/bash "$HOME/.config-files/scripts/mac-setup.sh" --config-only` | Links configs and applies macOS preferences without installing software. |
 | Apply Finder defaults only | `/bin/bash "$HOME/.config-files/scripts/configure-finder.sh"` | Shows the path and status bars, hides sidebar tags, and defaults Icon View to Snap to Grid. |
 | Apply the Dock layout only | `/bin/bash "$HOME/.config-files/scripts/configure-dock.sh" private` | Applies Dock preferences and pinned apps. Use `work` for the Work layout. |
-| Apply the menu bar order only | `/bin/bash "$HOME/.config-files/scripts/configure-menubar-order.sh"` | Applies preferred positions on macOS 27 if the native position store is accessible. |
+| Apply the menu bar order only | `/bin/bash "$HOME/.config-files/scripts/configure-menubar-order.sh" private` | Applies the Private positions on macOS 27. Use `work` for Work or omit the profile to use Work. |
 | Update a checkout | `git -C "$HOME/.config-files" pull --ff-only` | Updates linked files. Doesn't switch profiles, install packages, or reapply macOS preferences. |
 
 | Profile | Core packages | Optional Homebrew apps | App Store apps | Git identity | Raycast commands |
@@ -284,12 +284,13 @@ command above to apply the list again.
 
 ## Customize the menu bar order
 
-Edit [`menubar/positions.txt`](menubar/positions.txt). Both profiles apply this
-list automatically on macOS 27, including with `--config-only`. Each row is a
-preferred position in points from the right edge, a tab, and the macOS item ID.
-Lower numbers place items farther right. The starter list reflects known items
-from the Private Mac; it leaves the clock, Control Center, and menu bar manager
-controls alone.
+The Private profile applies [`private/menubar/positions.txt`](private/menubar/positions.txt);
+the Work profile applies [`menubar/positions.txt`](menubar/positions.txt). Setup
+applies the selected list automatically on macOS 27, including with
+`--config-only`. Each row is a preferred position in points from the right edge,
+a tab, and the macOS item ID. Lower numbers place items farther right. The
+Private list reflects the current Private Mac positions. Both lists leave the
+clock, Control Center, and menu bar manager controls alone.
 
 To look up IDs on macOS 27, run:
 

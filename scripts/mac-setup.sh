@@ -166,7 +166,7 @@ if [[ -f "$repo_dir/scripts/configure-dock.sh" && -r "$repo_dir/scripts/configur
     /bin/bash "$repo_dir/scripts/configure-dock.sh" --check "$profile" || failed=1
 fi
 if [[ -f "$repo_dir/scripts/configure-menubar-order.sh" && -r "$repo_dir/scripts/configure-menubar-order.sh" ]]; then
-    /bin/bash "$repo_dir/scripts/configure-menubar-order.sh" --check || failed=1
+    /bin/bash "$repo_dir/scripts/configure-menubar-order.sh" --check "$profile" || failed=1
 fi
 if (( failed )); then
     echo "Preflight found problems. No packages or configs were changed." >&2
@@ -225,7 +225,11 @@ active_phase=$config_phase
 announce_phase "$config_phase"
 /bin/bash -e "$repo_dir/scripts/link-config.sh" "$profile"
 for script in "${setup_scripts[@]}"; do
-    /bin/bash -e "$repo_dir/scripts/$script.sh"
+    if [[ "$script" == configure-menubar-order ]]; then
+        /bin/bash -e "$repo_dir/scripts/$script.sh" "$profile"
+    else
+        /bin/bash -e "$repo_dir/scripts/$script.sh"
+    fi
 done
 phase_states[config_phase]=complete
 

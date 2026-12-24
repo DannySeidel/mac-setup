@@ -1,0 +1,24 @@
+# macOS 27 preferred positions from the current Private Mac layout, in points from the right edge.
+# Format: position followed by a tab and the macOS item ID. Lower = farther right.
+# The clock, Control Center, transient Apple status items, and menu bar manager controls are intentionally unmanaged.
+56.5	module:BentoBox-0
+82.5	status:com.mowglii.ItsycalApp::ItsycalStatusItem
+176.5	status:software.micropixels.BatFi::BatFiStatusItem
+220.5	module:WiFi
+242.5	module:Sound
+264.5	status:com.raycast.macos::c:n:1d6e36e3-157e-400e-8a56-536cf58bd9bd::-::menubar-weather
+311.5	module:FocusModes
+312	status:com.raycast.macos::raycastIcon
+330.5	status:ch.protonvpn.mac::Item-0
+351.5	module:ScreenMirroring
+368.5	status:com.apple.TextInputMenuAgent::Item-0
+412.5	status:com.raycast.macos::c:n:89648e03-cceb-4205-9f40-75fcb039a4c6::-::my-pull-requests-menu
+456.5	status:notion.id::5c1f8e2a-7d43-4b9e-a6f0-3e8b2d91c47a
+462.5	status:com.lowtechguys.rcmd::Item-0
+481	status:com.github.githubapp::Item-0
+500.5	status:com.goodsnooze.vivid::Item-0
+538.5	status:com.adobe.acc.AdobeCreativeCloud::Item-0
+561	status:com.zzd.Xnip::Item-0
+613.5	status:org.pqrs.Karabiner-Console-User-Server::Item-0
+636.5	status:com.raycast.macos::c:n:koinzhang/menubar-weather::-::menubar-weather
+642.5	status:com.bitwarden.desktop::Item-0

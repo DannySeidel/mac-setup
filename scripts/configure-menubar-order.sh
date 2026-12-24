@@ -1,12 +1,34 @@
 #!/bin/bash
 set -e
 
-case "$#:${1:-}" in
-    0:|1:--check) ;;
-    *) echo 'Usage: configure-menubar-order.sh [--check]' >&2; exit 2 ;;
+check_only=false
+profile=work
+case "$#" in
+    0) ;;
+    1)
+        case "$1" in
+            --check) check_only=true ;;
+            work|private) profile=$1 ;;
+            *) echo 'Usage: configure-menubar-order.sh [--check] [work|private]' >&2; exit 2 ;;
+        esac ;;
+    2)
+        if [[ "$1" == --check && ( "$2" == work || "$2" == private ) ]]; then
+            check_only=true
+            profile=$2
+        elif [[ ( "$1" == work || "$1" == private ) && "$2" == --check ]]; then
+            profile=$1
+            check_only=true
+        else
+            echo 'Usage: configure-menubar-order.sh [--check] [work|private]' >&2
+            exit 2
+        fi ;;
+    *) echo 'Usage: configure-menubar-order.sh [--check] [work|private]' >&2; exit 2 ;;
 esac
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
 layout="$repo_dir/menubar/positions.txt"
+if [[ "$profile" == private ]]; then
+    layout="$repo_dir/private/menubar/positions.txt"
+fi
 if [[ ! -f "$layout" || ! -r "$layout" ]]; then
     printf 'Missing or unreadable menu bar layout: %s\n' "$layout" >&2
     exit 1
@@ -18,7 +40,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     position=${line%%$'\t'*}
     item=${line#*$'\t'}
     if [[ ! "$position" =~ ^[0-9]+([.][0-9]+)?$ ||
-          ! "$item" =~ ^(module|status):[A-Za-z0-9_.:-]+$ ]]; then
+          ! "$item" =~ ^(module|status):[A-Za-z0-9_./:-]+$ ]]; then
         printf 'Expected a numeric position, tab, and menu bar item ID in %s: %s\n' "$layout" "$line" >&2
         exit 1
     fi
@@ -30,7 +52,7 @@ while IFS= read -r line || [[ -n "$line" ]]; do
     done
     positions+=("$item" "<real>$position</real>")
 done < "$layout"
-if [[ ${1:-} == --check ]] || (( ${#positions[@]} == 0 )); then
+if [[ "$check_only" == true ]] || (( ${#positions[@]} == 0 )); then
     exit 0
 fi
 

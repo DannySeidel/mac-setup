@@ -50,7 +50,7 @@ class SetupTests(unittest.TestCase):
         }
 
         for path in (
-            "scripts", "menubar", "raycast/shared-scripts",
+            "scripts", "menubar", "private/menubar", "raycast/shared-scripts",
             "private/raycast/scripts", "work/raycast/scripts",
         ):
             shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
@@ -241,12 +241,13 @@ esac
             [core_bundle, optional_bundle, app_store_bundle],
         )
         self.assertIn("nvchad", calls)
+        self.assert_menu_bar_order(calls, wifi_position=220.5 if profile == "private" else 197.5)
         self.assertTrue((self.home / ".config/nvim").is_dir())
         self.assertTrue((self.home / ".vimrc").is_symlink())
         self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps" / f"{profile}.app")])
         self.assertGreater(calls.index("defaults:dock:write:persistent-apps"), calls.index(app_store_bundle))
         self.assert_menu_bar_clock(calls)
-        self.assert_menu_bar_order(calls)
+        self.assert_menu_bar_order(calls, wifi_position=220.5 if profile == "private" else 197.5)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -332,7 +333,7 @@ esac
         self.assertTrue(all(call.startswith(("defaults:", "killall:", "osascript:spotlight")) for call in calls), calls)
         self.assertEqual(self.pinned_dock_apps(), [str(self.home / "Apps/private.app")])
         self.assert_menu_bar_clock(calls)
-        self.assert_menu_bar_order(calls)
+        self.assert_menu_bar_order(calls, wifi_position=220.5)
         self.assertIn("killall:Dock", calls)
         self.assertIn("killall:Finder", calls)
         self.assertIn("defaults:write NSGlobalDomain _HIHideMenuBar -bool false", calls)
@@ -412,12 +413,12 @@ esac
             "StandardViewSettings": {"IconViewSettings": {"arrangeBy": "grid"}},
         })
 
-    def assert_menu_bar_order(self, calls):
+    def assert_menu_bar_order(self, calls, *, wifi_position=197.5):
         write = "defaults:menubar:write:TrailingItemPreferredPositions"
         self.assertEqual(calls.count(write), 1)
         self.assertLess(calls.index(write), calls.index("killall:MenuBarAgent"))
         prefs = plistlib.loads(self.menubar_prefs.read_bytes())
-        self.assertEqual(prefs["TrailingItemPreferredPositions"]["module:WiFi"], 197.5)
+        self.assertEqual(prefs["TrailingItemPreferredPositions"]["module:WiFi"], wifi_position)
 
     def test_menu_bar_order_merges_without_changing_other_preferences(self):
         self.menubar_prefs.write_bytes(plistlib.dumps({
@@ -431,6 +432,23 @@ esac
             prefs = plistlib.loads(self.menubar_prefs.read_bytes())
             self.assertEqual(prefs["TrailingItemPreferredPositions"]["module:Clock"], 0.0)
             self.assertIs(prefs["OtherPreference"], True)
+
+    def test_menu_bar_order_uses_private_profile_layout(self):
+        result, calls = self.run_script("configure-menubar-order.sh", "private")
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assert_menu_bar_order(calls, wifi_position=220.5)
+        prefs = plistlib.loads(self.menubar_prefs.read_bytes())
+        positions = prefs["TrailingItemPreferredPositions"]
+        self.assertEqual(positions["module:BentoBox-0"], 56.5)
+        self.assertEqual(
+            positions["status:notion.id::5c1f8e2a-7d43-4b9e-a6f0-3e8b2d91c47a"],
+            456.5,
+        )
+        self.assertEqual(
+            positions["status:com.raycast.macos::c:n:koinzhang/menubar-weather::-::menubar-weather"],
+            636.5,
+        )
 
     def test_menu_bar_order_skips_unsupported_or_unavailable_store(self):
         before = self.menubar_prefs.read_bytes()
@@ -453,7 +471,7 @@ esac
         self.assertEqual(self.menubar_prefs.read_bytes(), before)
 
     def test_invalid_menu_bar_order_stops_preflight(self):
-        (self.checkout / "menubar/positions.txt").write_text("5 module:WiFi\n")
+        (self.checkout / "private/menubar/positions.txt").write_text("5 module:WiFi\n")
         result, calls = self.run_script("mac-setup.sh", "--check", profile="private")
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("Expected a numeric position, tab", result.stderr)
