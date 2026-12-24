@@ -285,7 +285,7 @@ command above to apply the list again.
 ## Customize the menu bar order
 
 The Private profile applies [`private/menubar/positions.txt`](private/menubar/positions.txt);
-the Work profile applies [`menubar/positions.txt`](menubar/positions.txt). Setup
+the Work profile applies [`work/menubar/positions.txt`](work/menubar/positions.txt). Setup
 applies the selected list automatically on macOS 27, including with
 `--config-only`. Each row is a preferred position in points from the right edge,
 a tab, and the macOS item ID. Lower numbers place items farther right. The

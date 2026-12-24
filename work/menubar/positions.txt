@@ -1,7 +1,7 @@
 # macOS 27 preferred positions, in points from the right edge.
 # Format: position followed by a tab and the macOS item ID. Lower = farther right.
-# Based on the existing Private Mac layout. The clock, Control Center, and
-# menu bar manager dividers are intentionally not managed here.
+# Work profile layout. The clock, Control Center, and menu bar manager dividers
+# are intentionally not managed here.
 82.5	status:com.mowglii.ItsycalApp::ItsycalStatusItem
 171.5	module:Battery
 197.5	module:WiFi

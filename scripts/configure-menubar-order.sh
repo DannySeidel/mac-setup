@@ -25,7 +25,7 @@ case "$#" in
     *) echo 'Usage: configure-menubar-order.sh [--check] [work|private]' >&2; exit 2 ;;
 esac
 repo_dir=$(cd "$(dirname "$0")/.." && pwd)
-layout="$repo_dir/menubar/positions.txt"
+layout="$repo_dir/work/menubar/positions.txt"
 if [[ "$profile" == private ]]; then
     layout="$repo_dir/private/menubar/positions.txt"
 fi

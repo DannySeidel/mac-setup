@@ -50,7 +50,7 @@ class SetupTests(unittest.TestCase):
         }
 
         for path in (
-            "scripts", "menubar", "private/menubar", "raycast/shared-scripts",
+            "scripts", "work/menubar", "private/menubar", "raycast/shared-scripts",
             "private/raycast/scripts", "work/raycast/scripts",
         ):
             shutil.copytree(REPO / path, self.checkout / path, symlinks=True)
